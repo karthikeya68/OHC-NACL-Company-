@@ -573,53 +573,75 @@ app.post('/api/import', authMiddleware, async (req, res) => {
     const batchEmpIds = new Set();
 
     for (let index = 0; index < rows.length; index++) {
-      const row = rows[index];
-      const name = row['Name of the Employee'] || row['Full Name'] || row.Name || row['Employee Name'] || 'Unknown';
-      const employeeNumber = row['Employee ID / Number'] || row['Employee ID'] || row['Emp No'] || row['Employee Number'] || row.employeeNumber;
-      if (!employeeNumber) { errors.push(`Row ${index + 1}: Missing Employee ID/Number.`); skippedCount++; continue; }
-
-      // Parse Historical Date
-      let recordDate = new Date();
-      const rawDate = row['Issued Date'] || row['Visit Date'] || row.Date || row.date;
-      if (rawDate) {
-        const parsed = new Date(rawDate);
-        if (!isNaN(parsed.getTime())) {
-          recordDate = parsed;
-        } else if (typeof rawDate === 'number') {
-          // Handle Excel serial date format
-          recordDate = new Date(Math.round((rawDate - 25569) * 86400 * 1000));
-        } else if (typeof rawDate === 'string' && rawDate.match(/^\d{1,2}[-/]\d{1,2}[-/]\d{2,4}$/)) {
-          const parts = rawDate.split(/[-/]/);
-          let year = parseInt(parts[2]);
-          if (year < 100) year += 2000;
-          const pd = new Date(year, parseInt(parts[1]) - 1, parseInt(parts[0]));
-          if (!isNaN(pd.getTime())) recordDate = pd;
+        // Normalize row keys to lowercase and trim spaces
+        const row = rows[index];
+        const cleanRow = {};
+        for (const key in row) {
+          if (row.hasOwnProperty(key)) {
+            cleanRow[key.trim().toLowerCase()] = row[key];
+          }
         }
-      }
 
-      const designation = row.Designation || 'General Staff';
-      const department = row.Department || '';
-      const employmentType = row['Regular / Contract'] || 'Regular';
-      const category = row.Category || '';
-      const dob = row['Date of Birth'] || '';
-      const doj = row['Date of Joining'] || '';
-      const village = row.Village || '';
-      const presentAddress = row['Present Address'] || '';
-      const workLocation = row['Work Location / Area'] || row['Work Location'] || row['Working Area'] || row.Worklocation || 'Industrial Site';
-      const ageStr = String(row.Age || '30').replace(/\D/g, '');
-      const age = Number(ageStr) || 30;
-      const height = Number(row['Height (cm)'] || row.Height) || 165;
-      const weight = Number(row['Weight (kg)'] || row.weight || row.Weight) || 60;
-      const pulse = Number(row['Pulse (bpm)'] || row.Pulse || row.pulse) || 72;
-      const bp = row['Blood Pressure (BP)'] || row.Bp || row.bp || '120/80';
-      const issue = row['Issue / Complaint'] || row.complaint || row.issue || '';
-      const tabletsGiven = row['Treatment Given'] || row['Tablets Given'] || row.tabletsGiven || '';
-      const quantity = Number(row.Quantity || row.quantity) || 0;
-      
-      const visitCategory = row['Category (First Aid / General)'] || '';
-      const firstAid = row['First Aid Done / Referred to Hospital'] || '';
+        const name = cleanRow['name of the patient'] || cleanRow['name of the employee'] || cleanRow['full name'] || cleanRow['name'] || cleanRow['employee name'] || 'Unknown';
+        const employeeNumber = cleanRow['employee id / number'] || cleanRow['employee id'] || cleanRow['emp no'] || cleanRow['employee number'] || cleanRow['employeenumber'];
+        
+        if (!employeeNumber) { errors.push(`Row ${index + 1}: Missing Employee ID/Number.`); skippedCount++; continue; }
 
-      let employee = await Employee.findOne({ employeeNumber });
+        // Parse Historical Date
+        let recordDate = new Date();
+        const rawDate = cleanRow['issued date'] || cleanRow['visit date'] || cleanRow['date'] || cleanRow['date of visit'];
+        if (rawDate) {
+          const parsed = new Date(rawDate);
+          if (!isNaN(parsed.getTime()) && typeof rawDate !== 'number') {
+            recordDate = parsed;
+          } else if (typeof rawDate === 'number') {
+            // Handle Excel serial date format
+            recordDate = new Date(Math.round((rawDate - 25569) * 86400 * 1000));
+          } else {
+            // Check DD-MM-YYYY or DD.MM.YYYY
+            const parts = String(rawDate).split(/[-./]/);
+            if (parts.length === 3) {
+              let year = parseInt(parts[2]);
+              if (year < 100) year += 2000;
+              const pd = new Date(year, parseInt(parts[1]) - 1, parseInt(parts[0]));
+              if (!isNaN(pd.getTime())) recordDate = pd;
+            }
+          }
+        }
+
+        const designation = cleanRow['designation'] || 'General Staff';
+        const department = cleanRow['department'] || '';
+        const employmentType = cleanRow['regular / contract'] || 'Regular';
+        const category = cleanRow['category'] || '';
+        const dob = cleanRow['date of birth'] || '';
+        const doj = cleanRow['date of joining'] || '';
+        const village = cleanRow['village'] || '';
+        const presentAddress = cleanRow['present address'] || '';
+        const workLocation = cleanRow['work location / area'] || cleanRow['work location'] || cleanRow['working area'] || cleanRow['worklocation'] || 'Industrial Site';
+        const ageStr = String(cleanRow['age'] || '30').replace(/\D/g, '');
+        const age = Number(ageStr) || 30;
+        const height = Number(cleanRow['height (cm)'] || cleanRow['height']) || 165;
+        const weight = Number(cleanRow['weight (kg)'] || cleanRow['weight']) || 60;
+        const pulse = Number(cleanRow['pulse (bpm)'] || cleanRow['pulse']) || 72;
+        const bp = cleanRow['blood pressure (bp)'] || cleanRow['bp'] || '120/80';
+        
+        // Advanced checking for visit details with common variations
+        const issue = cleanRow['issue / complaint'] || cleanRow['complaint'] || cleanRow['issue'] || '';
+        const tabletsGiven = cleanRow['treatment given'] || cleanRow['treatment'] || cleanRow['tablets given'] || cleanRow['tablets'] || '';
+        const quantity = Number(cleanRow['quantity'] || cleanRow['qty']) || 0;
+        
+        // Handle new lines and spaces in Category (First Aid / General)
+        let visitCategory = '';
+        for (const k in cleanRow) {
+          if (k.includes('first aid') && k.includes('general')) visitCategory = cleanRow[k];
+        }
+        
+        let firstAid = '';
+        for (const k in cleanRow) {
+          if (k.includes('referred to hospital')) firstAid = cleanRow[k];
+        }
+
+        let employee = await Employee.findOne({ employeeNumber: String(employeeNumber) });
       let isNew = false;
 
       try {
