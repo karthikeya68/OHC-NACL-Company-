@@ -129,6 +129,7 @@
       <button class="tab-btn" onclick="switchTab('prescribe-tablets')"><i class="fa-solid fa-prescription-bottle-medical"></i> Prescribe Tablets</button>
       <button class="tab-btn" onclick="switchTab('emp-history')"><i class="fa-solid fa-clock-rotate-left"></i> Employee History</button>
       <button class="tab-btn" onclick="switchTab('admin-mgr')"><i class="fa-solid fa-users-gear"></i> Staff Management</button>
+      <button class="tab-btn" onclick="switchTab('settings')"><i class="fa-solid fa-gear"></i> Settings & Import</button>
     </div>
 
     <!-- ==================== TAB 1: MASTER LOGS ==================== -->
@@ -221,6 +222,16 @@
           <div class="form-group">
             <label for="emp-area">Working Area</label>
             <input type="text" id="emp-area" class="input-ctrl" placeholder="e.g. Building B, Room 5" required>
+          </div>
+          
+          <div class="form-group">
+            <label for="emp-dob">Date of Birth</label>
+            <input type="date" id="emp-dob" class="input-ctrl">
+          </div>
+          
+          <div class="form-group">
+            <label for="emp-age">Age (Auto-calculated)</label>
+            <input type="number" id="emp-age" class="input-ctrl" readonly placeholder="Calculated from DOB" style="background: rgba(255,255,255,0.4); cursor: not-allowed;">
           </div>
           
           <button type="submit" class="btn btn-secondary" style="grid-column: span 2; margin-top: 1rem; border-color: var(--secondary); background: rgba(37,99,235,0.05); color: var(--secondary);">
@@ -405,6 +416,27 @@
           </div>
         </div>
 
+      </div>
+    </section>
+    <!-- ==================== TAB 5: SETTINGS ==================== -->
+    <section id="tab-settings" class="tab-content glass-panel" style="display: none; max-width: 650px; margin: 0 auto;">
+      <div class="card-header">
+        <h3><i class="fa-solid fa-file-csv" style="color: var(--primary);"></i> Bulk Import Patient Visits (Historical)</h3>
+      </div>
+      <div class="card-body">
+        <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 1.5rem;">
+          Upload a CSV file containing historical patient data. The system will automatically register new employees and log their medical visits.
+        </p>
+        <form id="bulk-import-form">
+          <div class="form-group">
+            <label for="import-csv-file">Select CSV File</label>
+            <input type="file" id="import-csv-file" class="input-ctrl" accept=".csv" required style="padding: 1rem; background: rgba(255,255,255,0.5);">
+          </div>
+          <button type="submit" class="btn btn-primary" id="btn-import-csv" style="width: 100%; margin-top: 1rem;">
+            <i class="fa-solid fa-cloud-arrow-up"></i> Upload & Import
+          </button>
+        </form>
+        <div id="import-status-area" style="margin-top: 1.5rem; padding: 1rem; border-radius: 8px; display: none;"></div>
       </div>
     </section>
 

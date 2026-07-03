@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OHC Management - Admin Portal</title>
+  
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <style>
+    :root {
+      --primary: #005f73;
+      --primary-hover: #0a9396;
+      --secondary: #94d2bd;
+      --accent: #ee9b00;
+      --danger: #ae2012;
+      --bg: #f8f9fa;
+      --card-bg: #ffffff;
+      --text: #2b2d42;
+      --text-muted: #8d99ae;
+      --border: #edf2f4;
+      --radius: 8px;
+    }
+    
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Inter', sans-serif;
+    }
+    
+    body {
+      background-color: var(--bg);
+      background-image: url('admin-bg.png');
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      color: var(--text);
+      min-height: 100vh;
+    }
+    
+    .navbar {
+      background-color: var(--card-bg);
+      padding: 1rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    
+    .logo {
+      font-weight: 700;
+      font-size: 1.25rem;
+      color: var(--primary);
+    }
+    
+    .container {
+      max-width: 1000px;
+      margin: 2rem auto;
+      padding: 0 1rem;
+    }
+
+    /* Auth View */
+    #auth-view {
+      max-width: 400px;
+      margin: 10vh auto;
+      background: var(--card-bg);
+      padding: 2.5rem;
+      border-radius: var(--radius);
+      box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+    }
+
+    /* Dashboard View */
+    #dashboard-view {
+      display: none;
+    }
+    
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 2fr;
+      gap: 1.5rem;
+    }
+    
+    .card {
+      background: var(--card-bg);
+      padding: 1.5rem;
+      border-radius: var(--radius);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    
+    .card-title {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+      color: var(--primary);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.5rem;
+    }
+    
+    .form-group {
+      margin-bottom: 1rem;
+    }
+    
+    label {
+      display: block;
+      font-size: 0.875rem;
+      font-weight: 500;
+      margin-bottom: 0.25rem;
+      color: var(--text-muted);
+    }
+    
+    .input-ctrl {
+      width: 100%;
+      padding: 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      font-size: 1rem;
+    }
+    
+    .btn {
+      width: 100%;
+      padding: 0.75rem;
+      background-color: var(--primary);
+      color: white;
+      border: none;
+      border-radius: 4px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    
+    .btn:hover {
+      background-color: var(--primary-hover);
+    }
+    
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    
+    th, td {
+      padding: 0.75rem;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    
+    th {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    
+    .btn-sm {
+      padding: 0.25rem 0.5rem;
+      font-size: 0.875rem;
+      width: auto;
+    }
+    
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      padding: 1rem;
+      background: var(--card-bg);
+      border-left: 4px solid var(--primary);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      border-radius: 4px;
+      transform: translateX(120%);
+      transition: transform 0.3s;
+      z-index: 1000;
+    }
+    .toast.show {
+      transform: translateX(0);
+    }
+    
+    /* Modal */
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.5);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+    }
+    .modal-overlay.active {
+      display: flex;
+    }
+    .modal-content {
+      background: var(--card-bg);
+      padding: 2rem;
+      border-radius: var(--radius);
+      width: 100%;
+      max-width: 400px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Auth View -->
+  <div id="auth-view">
+    <div style="text-align: center; margin-bottom: 2rem;">
+      <h1 style="color: var(--primary); font-size: 1.5rem;">Admin Portal</h1>
+      <p style="color: var(--text-muted);">Sign in to manage operators</p>
+    </div>
+    
+    <form id="login-form">
+      <div class="form-group">
+        <label>Username</label>
+        <input type="text" id="login-user" class="input-ctrl" required placeholder="admin">
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="login-pwd" class="input-ctrl" required placeholder="••••••••">
+      </div>
+      <button type="submit" class="btn" style="margin-top: 1rem;"><i class="fa-solid fa-right-to-bracket"></i> Login</button>
+    </form>
+  </div>
+
+  <!-- Dashboard View -->
+  <div id="dashboard-view">
+    <nav class="navbar">
+      <div class="logo"><i class="fa-solid fa-shield-halved"></i> Admin Portal</div>
+      <button id="logout-btn" class="btn btn-sm" style="background: var(--danger);"><i class="fa-solid fa-power-off"></i> Logout</button>
+    </nav>
+    
+    <div class="container">
+      <div class="grid">
+        
+        <!-- Create Operator -->
+        <div class="card">
+          <h2 class="card-title">Assign Operator</h2>
+          <form id="create-op-form">
+            <div class="form-group">
+              <label>Employee ID</label>
+              <input type="text" id="new-op-empid" class="input-ctrl" required placeholder="e.g. 90833">
+              <small id="emp-name-display" style="color: var(--primary); font-weight: 600; font-size: 0.85rem; display: block; margin-top: 0.25rem; min-height: 1.2em;"></small>
+            </div>
+            <div class="form-group" style="position: relative;">
+              <label>Assign Password</label>
+              <div style="position: relative;">
+                <input type="password" id="new-op-pwd" class="input-ctrl" required placeholder="Min 6 chars" style="padding-right: 2.5rem;">
+                <i class="fa-solid fa-eye pwd-toggle" onclick="togglePwd('new-op-pwd', this)" style="position: absolute; right: 10px; top: 12px; cursor: pointer; color: var(--text-muted);"></i>
+              </div>
+            </div>
+            <div class="form-group" style="position: relative;">
+              <label>Confirm Password</label>
+              <div style="position: relative;">
+                <input type="password" id="new-op-confpwd" class="input-ctrl" required placeholder="Min 6 chars" style="padding-right: 2.5rem;">
+                <i class="fa-solid fa-eye pwd-toggle" onclick="togglePwd('new-op-confpwd', this)" style="position: absolute; right: 10px; top: 12px; cursor: pointer; color: var(--text-muted);"></i>
+              </div>
+            </div>
+            <button type="submit" class="btn"><i class="fa-solid fa-user-plus"></i> Create Operator</button>
+          </form>
+        </div>
+        
+        <!-- Operator List -->
+        <div class="card">
+          <h2 class="card-title">Active Operators</h2>
+          <div style="overflow-x: auto;">
+            <table id="ops-table">
+              <thead>
+                <tr>
+                  <th>Employee ID</th>
+                  <th>Full Name</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="ops-tbody">
+                <!-- Rows injected via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+        
+      </div>
+    </div>
+  </div>
+
+  <!-- Password Change Modal -->
+  <div class="modal-overlay" id="pwd-modal">
+    <div class="modal-content">
+      <h2 class="card-title">Change Password</h2>
+      <p id="pwd-modal-target" style="margin-bottom: 1rem; font-size: 0.875rem; font-weight: 500;"></p>
+      
+      <form id="pwd-form">
+        <input type="hidden" id="pwd-op-id">
+        <div class="form-group">
+          <label>New Password</label>
+          <div style="position: relative;">
+            <input type="password" id="new-pwd-val" class="input-ctrl" required placeholder="Min 6 chars" style="padding-right: 2.5rem;">
+            <i class="fa-solid fa-eye pwd-toggle" onclick="togglePwd('new-pwd-val', this)" style="position: absolute; right: 10px; top: 12px; cursor: pointer; color: var(--text-muted);"></i>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Confirm New Password</label>
+          <div style="position: relative;">
+            <input type="password" id="new-pwd-confval" class="input-ctrl" required placeholder="Min 6 chars" style="padding-right: 2.5rem;">
+            <i class="fa-solid fa-eye pwd-toggle" onclick="togglePwd('new-pwd-confval', this)" style="position: absolute; right: 10px; top: 12px; cursor: pointer; color: var(--text-muted);"></i>
+          </div>
+        </div>
+        <div style="display: flex; gap: 0.5rem; margin-top: 1rem;">
+          <button type="button" class="btn" style="background: var(--text-muted);" onclick="closePwdModal()">Cancel</button>
+          <button type="submit" class="btn">Update Password</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast">
+    <span id="toast-msg"></span>
+  </div>
+
+  <script src="admin-portal.js"></script>
+</body>
+</html>

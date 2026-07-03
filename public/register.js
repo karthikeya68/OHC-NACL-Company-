@@ -4,12 +4,8 @@ const loginLink = document.getElementById('login-link');
 const currentHost = window.location.hostname;
 loginLink.href = `http://${currentHost}:9012/login.html`;
 
-// DOM Elements
 const registerForm = document.getElementById('register-form');
-const regName = document.getElementById('reg-name');
 const regEmpId = document.getElementById('reg-empid');
-const regMobile = document.getElementById('reg-mobile');
-const regEmail = document.getElementById('reg-email');
 const regPwd = document.getElementById('reg-pwd');
 const regConfPwd = document.getElementById('reg-confpwd');
 
@@ -37,10 +33,7 @@ function showToast(message, type = 'success') {
 registerForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   
-  const fullName = regName.value.trim();
   const employeeId = regEmpId.value.trim().toUpperCase();
-  const mobile = regMobile.value.trim();
-  const email = regEmail.value.trim().toLowerCase();
   const password = regPwd.value;
   const confirmPassword = regConfPwd.value;
 
@@ -61,10 +54,7 @@ registerForm.addEventListener('submit', async (e) => {
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-        fullName,
         employeeId,
-        mobile,
-        email,
         password,
         confirmPassword
       })
@@ -113,3 +103,48 @@ document.addEventListener('mouseover', (e) => {
     cursorOutline.classList.remove('hovered');
   }
 });
+
+const adminLoginForm = document.getElementById('admin-login-form');
+const adminUser = document.getElementById('admin-user');
+const adminPwd = document.getElementById('admin-pwd');
+const adminLoginView = document.getElementById('admin-login-view');
+const registrationView = document.getElementById('registration-view');
+let adminToken = '';
+
+if (adminLoginForm) {
+  adminLoginForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const username = adminUser.value.trim();
+    const password = adminPwd.value;
+    try {
+      const res = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        adminToken = data.token;
+        adminLoginView.style.display = 'none';
+        registrationView.style.display = 'block';
+        showToast('Admin authorized. Portal unlocked.', 'success');
+      } else {
+        showToast(data.error || 'Invalid credentials', 'error');
+      }
+    } catch (err) {
+      showToast('Connection error', 'error');
+    }
+  });
+}
+
+const originalFetch = window.fetch;
+window.fetch = async function() {
+  let [resource, config ] = arguments;
+  if(resource === '/api/register' && adminToken) {
+    if(!config) config = {};
+    if(!config.headers) config.headers = {};
+    config.headers['Authorization'] = 'Bearer ' + adminToken;
+    arguments[1] = config;
+  }
+  return await originalFetch.apply(window, arguments);
+};

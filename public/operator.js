@@ -75,6 +75,42 @@ function initTheme() {
   });
 }
 
+// --- Age Calculator from DOB ---
+function calculateAgeFromDOB(dobStr) {
+  if (!dobStr) return '';
+  
+  if (typeof dobStr === 'number' || (typeof dobStr === 'string' && /^\d{5}$/.test(dobStr))) {
+    const serial = Number(dobStr);
+    if (serial > 10000 && serial < 99999) {
+      const d = new Date(Math.round((serial - 25569) * 86400 * 1000));
+      dobStr = d.toISOString().split('T')[0];
+    }
+  }
+
+  const dob = new Date(dobStr);
+  if (isNaN(dob.getTime())) {
+    const parts = String(dobStr).split(/[-./]/);
+    if (parts.length === 3) {
+      let year = parseInt(parts[2]);
+      if (year < 100) year += 1900;
+      const parsed = new Date(year, parseInt(parts[1]) - 1, parseInt(parts[0]));
+      if (!isNaN(parsed.getTime())) {
+        const today = new Date();
+        let age = today.getFullYear() - parsed.getFullYear();
+        const m = today.getMonth() - parsed.getMonth();
+        if (m < 0 || (m === 0 && today.getDate() < parsed.getDate())) age--;
+        return age;
+      }
+    }
+    return '';
+  }
+  const today = new Date();
+  let age = today.getFullYear() - dob.getFullYear();
+  const m = today.getMonth() - dob.getMonth();
+  if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) age--;
+  return age;
+}
+
 // --- Navigation ---
 function setupSidebarNavigation() {
   const menuItems = document.querySelectorAll('.sidebar-menu .menu-item');
@@ -105,9 +141,9 @@ function switchView(viewId) {
     'employee-form-view': 'Employee File Registration',
     'patient-form-view': 'New Patient (Illness Visit)',
     'patient-history-view': 'Patient History & Analytics',
-    'issue-history': 'Global Issue History',
+    'issue-history': 'Global Reports',
     'yearly-report-view': 'Upload Yearly Report',
-    'hospital-report-view': 'Upload Hospital Report',
+    'hospital-report-view': 'Hospital Referral',
     'report-form': 'Medical Test Report',
     'search-history': 'Employee Records Management',
     'settings': 'Settings & Import Panel'
@@ -358,7 +394,8 @@ function setupFormHandlers() {
     const employeeNumber = document.getElementById('emp-number').value.trim().toUpperCase();
     const designation = document.getElementById('emp-designation').value.trim();
     const workLocation = document.getElementById('emp-location').value.trim();
-    const age = Number(document.getElementById('emp-age').value);
+    const dob = document.getElementById('emp-dob') ? document.getElementById('emp-dob').value : '';
+    const age = Number(document.getElementById('emp-age').value) || 0;
     
     // Optional vitals fields
     const heightVal = document.getElementById('emp-height').value;
@@ -373,7 +410,7 @@ function setupFormHandlers() {
 
     const payload = {
       name, employeeNumber, designation, workLocation,
-      age, height, weight, pulse, bp,
+      dob, age, height, weight, pulse, bp,
       issue: '', tabletsGiven: '', quantity: 0
     };
 
@@ -518,7 +555,9 @@ function setupFormHandlers() {
     
     const workLocation = document.getElementById('pat-location').value.trim();
     const age = Number(document.getElementById('pat-age').value);
-    const issue = document.getElementById('pat-issue').value.trim();
+    const issueBase = document.getElementById('pat-issue').value.trim();
+    const issueManual = document.getElementById('pat-manual-complaint') ? document.getElementById('pat-manual-complaint').value.trim() : '';
+    const issue = issueManual ? (issueBase ? `${issueBase} - ${issueManual}` : issueManual) : issueBase;
     const tabletsGiven = document.getElementById('pat-tablets').value.trim();
     const quantity = Number(document.getElementById('pat-qty').value || 0);
     const temperature = document.getElementById('pat-temp') ? document.getElementById('pat-temp').value.trim() : '';
@@ -662,7 +701,7 @@ function setupFormHandlers() {
             if (document.getElementById('pat-department')) document.getElementById('pat-department').value = emp.department || '';
             if (document.getElementById('pat-category')) document.getElementById('pat-category').value = emp.category || '';
             if (document.getElementById('pat-dob')) document.getElementById('pat-dob').value = emp.dob || '';
-            document.getElementById('pat-age').value = emp.age || '';
+            document.getElementById('pat-age').value = emp.dob ? calculateAgeFromDOB(emp.dob) : (emp.age || '');
             if (patAutofillStatus) patAutofillStatus.textContent = '✅ Auto-filled';
             showToast(`Pre-filled details for ${emp.name} (${empNum})`, 'info');
           } else {
@@ -689,7 +728,8 @@ function setupFormHandlers() {
           document.getElementById('emp-name').value = emp.name;
           document.getElementById('emp-location').value = emp.workLocation;
           document.getElementById('emp-designation').value = emp.designation;
-          document.getElementById('emp-age').value = emp.age;
+          if (document.getElementById('emp-dob')) document.getElementById('emp-dob').value = emp.dob || '';
+          document.getElementById('emp-age').value = emp.dob ? calculateAgeFromDOB(emp.dob) : (emp.age || '');
           document.getElementById('emp-height').value = emp.height || '';
           document.getElementById('emp-weight').value = emp.weight || '';
           document.getElementById('emp-pulse').value = emp.pulse || '';
@@ -798,7 +838,8 @@ function openReportForm(empNum) {
       document.getElementById('emp-number').value = emp.employeeNumber;
       document.getElementById('emp-designation').value = emp.designation;
       document.getElementById('emp-location').value = emp.workLocation;
-      document.getElementById('emp-age').value = emp.age;
+      if (document.getElementById('emp-dob')) document.getElementById('emp-dob').value = emp.dob || '';
+      document.getElementById('emp-age').value = emp.dob ? calculateAgeFromDOB(emp.dob) : (emp.age || '');
       document.getElementById('emp-height').value = emp.height || '';
       document.getElementById('emp-weight').value = emp.weight || '';
       document.getElementById('emp-pulse').value = emp.pulse || '';
@@ -868,7 +909,7 @@ async function searchEmployees(query) {
           <td>${emp.name}</td>
           <td>${emp.designation}</td>
           <td>${emp.workLocation}</td>
-          <td>${emp.age}</td>
+          <td>${emp.dob ? calculateAgeFromDOB(emp.dob) : (emp.age || '-')}</td>
           <td><span class="role-tag operator">${emp.bp}</span></td>
           <td>
             <button class="btn btn-secondary btn-icon" onclick="showEmployeeProfile('${emp.employeeNumber}')" style="padding: 0.35rem 0.65rem; font-size: 0.8rem;"><i class="fa-solid fa-folder-open"></i> File</button>
@@ -905,7 +946,7 @@ async function showEmployeeProfile(empNum) {
     document.getElementById('prof-village').textContent = emp.village || '-';
     document.getElementById('prof-address').textContent = emp.presentAddress || '-';
     document.getElementById('prof-location').textContent = emp.workLocation;
-    document.getElementById('prof-age').textContent = emp.age;
+    document.getElementById('prof-age').textContent = emp.dob ? calculateAgeFromDOB(emp.dob) : (emp.age || '-');
     document.getElementById('prof-height').textContent = emp.height;
     document.getElementById('prof-weight').textContent = emp.weight;
     document.getElementById('prof-bp').textContent = emp.bp;
@@ -1331,7 +1372,7 @@ async function viewReportDetails(reportId, empNum) {
         <div style="text-align: right;">
           <strong>Report Number:</strong> ${rep.reportNumber}<br>
           <strong>Report Date:</strong> ${dateStr}<br>
-          <strong>Age:</strong> ${emp.age} yrs<br>
+          <strong>Age:</strong> ${emp.dob ? calculateAgeFromDOB(emp.dob) : (emp.age || '-')} yrs<br>
           <strong>BP / Pulse:</strong> ${emp.bp} / ${emp.pulse} bpm
         </div>
       </div>
@@ -1622,15 +1663,31 @@ async function loadPatientHistory() {
     document.getElementById('ph-emp-id').innerHTML = `<i class="fa-solid fa-id-badge"></i> ${emp.employeeNumber}`;
     document.getElementById('ph-emp-desig').innerHTML = `<i class="fa-solid fa-briefcase"></i> ${emp.designation}`;
     document.getElementById('ph-emp-location').innerHTML = `<i class="fa-solid fa-location-dot"></i> ${emp.workLocation}`;
-    document.getElementById('ph-emp-age').innerHTML = `<i class="fa-solid fa-calendar-days"></i> Age ${emp.age}`;
+    document.getElementById('ph-emp-age').innerHTML = `<i class="fa-solid fa-calendar-days"></i> Age ${emp.dob ? calculateAgeFromDOB(emp.dob) : (emp.age || '-')}`;
     document.getElementById('ph-employee-banner').style.display = 'block';
 
     // ---- Stats ----
     const totalVisits = medicines.length; // each medicine record = 1 visit
     const recentIssue = emp.issue || (medicines.length > 0 ? medicines[0].issue : '—');
+    
+    const commonIssueCounts = {};
+    let mostCommon = '—';
+    let maxCount = 0;
+    medicines.forEach(m => {
+      if (m.issue) {
+        const issueName = m.issue.split(' - ')[0];
+        commonIssueCounts[issueName] = (commonIssueCounts[issueName] || 0) + 1;
+        if (commonIssueCounts[issueName] > maxCount) {
+          maxCount = commonIssueCounts[issueName];
+          mostCommon = issueName;
+        }
+      }
+    });
+
     document.getElementById('ph-total-visits').textContent = totalVisits;
     document.getElementById('ph-total-tablets').textContent = medicines.length;
-    document.getElementById('ph-total-reports').textContent = reports.length;
+    const commonIssueEl = document.getElementById('ph-common-issue');
+    if(commonIssueEl) commonIssueEl.textContent = mostCommon;
     document.getElementById('ph-recent-issue').textContent = recentIssue || '—';
     const statsEl = document.getElementById('ph-stats');
     statsEl.style.display = 'block';
@@ -1824,6 +1881,113 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // --- Global Issue History & Excel Export ---
 let currentIssueHistoryData = [];
+let currentReferralHistoryData = [];
+let activeHistoryTab = 'patients';
+
+function switchHistoryTab(tabId) {
+  activeHistoryTab = tabId;
+  const btnPatients = document.getElementById('btn-tab-patients');
+  const btnHospitals = document.getElementById('btn-tab-hospitals');
+  const containerPatients = document.getElementById('container-patients-history');
+  const containerHospitals = document.getElementById('container-hospitals-history');
+  
+  if (tabId === 'patients') {
+    btnPatients.className = 'btn btn-primary';
+    btnHospitals.className = 'btn btn-secondary';
+    containerPatients.style.display = 'block';
+    containerHospitals.style.display = 'none';
+    if (currentIssueHistoryData.length === 0) loadIssueHistory();
+  } else {
+    btnPatients.className = 'btn btn-secondary';
+    btnHospitals.className = 'btn btn-primary';
+    containerPatients.style.display = 'none';
+    containerHospitals.style.display = 'block';
+    if (currentReferralHistoryData.length === 0) loadReferralHistory();
+  }
+}
+
+async function loadReferralHistory() {
+  const tbody = document.getElementById('referral-history-body');
+  tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;"><i class="fa-solid fa-spinner fa-spin"></i> Loading data...</td></tr>';
+  
+  try {
+    const res = await fetchWithAuth('/api/hospital-suggestions/all');
+    if (!res.ok) throw new Error('Failed to fetch referrals');
+    const referrals = await res.json();
+    currentReferralHistoryData = referrals;
+    
+    tbody.innerHTML = '';
+    if (referrals.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color: var(--text-muted);">No referral records found.</td></tr>';
+      return;
+    }
+    
+    // Populate filter dropdowns
+    const relationSet = new Set();
+    const hospitalSet = new Set();
+    
+    referrals.forEach(ref => {
+      const emp = ref.employeeId;
+      const tr = document.createElement('tr');
+      const dateStr = new Date(ref.suggestedAt).toLocaleString();
+      const empNo = emp && emp.employeeNumber ? emp.employeeNumber : 'N/A';
+      const empName = emp && emp.name ? emp.name : 'Unknown';
+      
+      if (ref.relation) relationSet.add(ref.relation);
+      if (ref.hospitalName) hospitalSet.add(ref.hospitalName);
+      
+      tr.innerHTML = `
+        <td>${dateStr}</td>
+        <td><strong>${empNo}</strong></td>
+        <td>${empName}</td>
+        <td>${ref.patientName || '-'}</td>
+        <td>${ref.relation || '-'}</td>
+        <td>${ref.natureOfComplaint || ref.reason || '-'}</td>
+        <td><span class="role-tag admin">${ref.hospitalName}</span></td>
+        <td>${ref.referralBy || '-'}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+    
+    // Fill dropdowns
+    const relationFilter = document.getElementById('rh-filter-relation');
+    relationFilter.innerHTML = '<option value="">All</option>';
+    Array.from(relationSet).sort().forEach(r => relationFilter.innerHTML += `<option value="${r}">${r}</option>`);
+    
+    const hospitalFilter = document.getElementById('rh-filter-hospital');
+    hospitalFilter.innerHTML = '<option value="">All</option>';
+    Array.from(hospitalSet).sort().forEach(h => hospitalFilter.innerHTML += `<option value="${h}">${h}</option>`);
+    
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:red;">Error: ${err.message}</td></tr>`;
+  }
+}
+
+function filterReferralHistoryTable() {
+  const container = document.getElementById('referral-history-table');
+  const inputs = container.getElementsByClassName('input-ctrl');
+  const filterValues = Array.from(inputs).map(input => input.value.toLowerCase());
+  
+  const tbody = document.getElementById('referral-history-body');
+  const tr = tbody.getElementsByTagName('tr');
+  
+  if (tr.length === 1 && tr[0].getElementsByTagName('td')[0].colSpan > 1) return;
+  
+  for (let i = 0; i < tr.length; i++) {
+    let rowMatches = true;
+    const tds = tr[i].getElementsByTagName('td');
+    for (let j = 0; j < filterValues.length; j++) {
+      if (filterValues[j] && tds[j]) {
+        const cellText = tds[j].textContent || tds[j].innerText;
+        if (cellText.toLowerCase().indexOf(filterValues[j]) === -1) {
+          rowMatches = false;
+          break;
+        }
+      }
+    }
+    tr[i].style.display = rowMatches ? "" : "none";
+  }
+}
 
 async function loadIssueHistory() {
   const tbody = document.getElementById('issue-history-body');
@@ -1936,57 +2100,113 @@ function filterIssueHistoryTable(columnIndex) {
   }
 }
 
-function exportIssueHistoryExcel() {
-  if (!currentIssueHistoryData || currentIssueHistoryData.length === 0) {
-    showToast('No data available to export.', 'error');
-    return;
-  }
-  
-  const btn = document.getElementById('btn-export-issues');
-  const originalHtml = btn.innerHTML;
-  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Exporting...';
-  btn.disabled = true;
-  
-  try {
-    const rows = currentIssueHistoryData.map(issue => {
-      const emp = issue.employeeId;
-      return {
-        'Employee Number': emp && emp.employeeNumber ? emp.employeeNumber : 'N/A',
-        'Employee Name': emp && emp.name ? emp.name : 'Employee Not Found',
-        'Designation': emp && emp.designation ? emp.designation : '-',
-        'Work Location': emp && emp.workLocation ? emp.workLocation : '-',
-        'Issue': issue.issue,
-        'Tablets Given': issue.tabletsGiven || '',
-        'Quantity': issue.quantity || 0,
-        'Temperature': issue.temperature || '',
-        'First Aid': issue.firstAid || '',
-        'Issued Date': new Date(issue.issuedDate).toLocaleString(),
-        'Entered By': issue.operatorName || issue.operatorId || 'Unknown'
-      };
-    });
+function exportActiveHistoryExcel() {
+  if (activeHistoryTab === 'patients') {
+    if (!currentIssueHistoryData || currentIssueHistoryData.length === 0) {
+      showToast('No patient data available to export.', 'error');
+      return;
+    }
     
-    const sheet = XLSX.utils.json_to_sheet(rows);
-    sheet['!cols'] = [
-      { wch: 15 }, // Emp No
-      { wch: 25 }, // Name
-      { wch: 20 }, // Desig
-      { wch: 15 }, // Loc
-      { wch: 25 }, // Issue
-      { wch: 20 }, // Tablets
-      { wch: 10 }, // Qty
-      { wch: 20 }  // Date
-    ];
+    const btn = document.getElementById('btn-export-issues');
+    const originalHtml = btn.innerHTML;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Exporting...';
+    btn.disabled = true;
     
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, sheet, 'Issue History');
+    try {
+      const rows = currentIssueHistoryData.map(issue => {
+        const emp = issue.employeeId;
+        return {
+          'Employee Number': emp && emp.employeeNumber ? emp.employeeNumber : 'N/A',
+          'Employee Name': emp && emp.name ? emp.name : 'Employee Not Found',
+          'Designation': emp && emp.designation ? emp.designation : '-',
+          'Work Location': emp && emp.workLocation ? emp.workLocation : '-',
+          'Issue': issue.issue,
+          'Tablets Given': issue.tabletsGiven || '',
+          'Quantity': issue.quantity || 0,
+          'Temperature': issue.temperature || '',
+          'First Aid': issue.firstAid || '',
+          'Issued Date': new Date(issue.issuedDate).toLocaleString(),
+          'Entered By': issue.operatorName || issue.operatorId || 'Unknown'
+        };
+      });
+      
+      const sheet = XLSX.utils.json_to_sheet(rows);
+      sheet['!cols'] = [
+        { wch: 15 }, // Emp No
+        { wch: 25 }, // Name
+        { wch: 20 }, // Desig
+        { wch: 15 }, // Loc
+        { wch: 25 }, // Issue
+        { wch: 20 }, // Tablets
+        { wch: 10 }, // Qty
+        { wch: 20 }  // Date
+      ];
+      
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, sheet, 'Patient Issue History');
+      
+      XLSX.writeFile(workbook, 'Patient_Issue_History_Export.xlsx');
+      showToast('Patient History exported successfully!', 'success');
+    } catch (err) {
+      showToast('Failed to export Excel: ' + err.message, 'error');
+    } finally {
+      btn.innerHTML = originalHtml;
+      btn.disabled = false;
+    }
+  } else {
+    if (!currentReferralHistoryData || currentReferralHistoryData.length === 0) {
+      showToast('No referral data available to export.', 'error');
+      return;
+    }
     
-    XLSX.writeFile(workbook, 'Issue_History_Export.xlsx');
-    showToast('Excel exported successfully!', 'success');
-  } catch (err) {
-    showToast('Failed to export Excel: ' + err.message, 'error');
-  } finally {
-    btn.innerHTML = originalHtml;
-    btn.disabled = false;
+    const btn = document.getElementById('btn-export-issues');
+    const originalHtml = btn.innerHTML;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Exporting...';
+    btn.disabled = true;
+    
+    try {
+      const rows = currentReferralHistoryData.map(ref => {
+        const emp = ref.employeeId;
+        return {
+          'Employee Number': emp && emp.employeeNumber ? emp.employeeNumber : 'N/A',
+          'Employee Name': emp && emp.name ? emp.name : 'Unknown',
+          'Patient Name': ref.patientName || '-',
+          'Age': ref.age || '-',
+          'Relation': ref.relation || '-',
+          'Nature of Complaint': ref.natureOfComplaint || ref.reason || '-',
+          'Referral Hospital': ref.hospitalName,
+          'Remarks': ref.remarks || '-',
+          'Referral By': ref.referralBy || '-',
+          'Suggested Date': new Date(ref.suggestedAt).toLocaleString(),
+          'Entered By': ref.operatorId || 'Unknown'
+        };
+      });
+      
+      const sheet = XLSX.utils.json_to_sheet(rows);
+      sheet['!cols'] = [
+        { wch: 15 }, // Emp No
+        { wch: 25 }, // Name
+        { wch: 25 }, // Patient Name
+        { wch: 10 }, // Age
+        { wch: 15 }, // Relation
+        { wch: 25 }, // Nature of Complaint
+        { wch: 25 }, // Referral Hospital
+        { wch: 25 }, // Remarks
+        { wch: 20 }, // Referral By
+        { wch: 20 }  // Suggested Date
+      ];
+      
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, sheet, 'Hospital Referrals');
+      
+      XLSX.writeFile(workbook, 'Hospital_Referrals_Export.xlsx');
+      showToast('Hospital Referrals exported successfully!', 'success');
+    } catch (err) {
+      showToast('Failed to export Excel: ' + err.message, 'error');
+    } finally {
+      btn.innerHTML = originalHtml;
+      btn.disabled = false;
+    }
   }
 }
 
@@ -2101,16 +2321,47 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // Auto-fill hospital referral form when Employee ID is typed
+  const hsEmpIdInput = document.getElementById('hs-emp-id');
+  let hsAutofillTimer = null;
+  if (hsEmpIdInput) {
+    hsEmpIdInput.addEventListener('input', () => {
+      clearTimeout(hsAutofillTimer);
+      const empNum = hsEmpIdInput.value.trim().toUpperCase();
+      if (!empNum || empNum.length < 3) return;
+      hsAutofillTimer = setTimeout(async () => {
+        try {
+          const res = await fetchWithAuth(`/api/employees/${empNum}/reports`);
+          if (res.ok) {
+            const data = await res.json();
+            const emp = data.employee;
+            document.getElementById('hs-emp-name').value = emp.name || '';
+            document.getElementById('hs-emp-designation').value = emp.designation || '';
+            if (document.getElementById('hs-emp-age')) {
+              document.getElementById('hs-emp-age').value = emp.dob ? calculateAgeFromDOB(emp.dob) : (emp.age || '');
+            }
+          }
+        } catch (err) {
+          // ignore
+        }
+      }, 500);
+    });
+  }
+
   const hsForm = document.getElementById('hospital-suggest-form');
   if (hsForm) {
     hsForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const empId = document.getElementById('hs-emp-id').value.trim().toUpperCase();
-      const hospitalName = document.getElementById('hs-hospital-name').value;
-      const reason = document.getElementById('hs-reason').value.trim();
-      const arogyasri = document.getElementById('hs-arogyasri') ? document.getElementById('hs-arogyasri').checked : false;
+      const patientName = document.getElementById('hs-patient-name').value.trim();
+      const age = document.getElementById('hs-age').value.trim();
+      const relation = document.getElementById('hs-relation').value.trim();
+      const natureOfComplaint = document.getElementById('hs-nature-complaint').value.trim();
+      const hospitalName = document.getElementById('hs-hospital-name').value.trim();
+      const remarks = document.getElementById('hs-remarks').value.trim();
+      const referralBy = document.getElementById('hs-referral-by').value.trim();
       
-      if (!empId || !hospitalName || !reason) return;
+      if (!empId || !hospitalName || !patientName || !natureOfComplaint || !referralBy) return;
 
       const btn = document.getElementById('hs-submit-btn');
       const origText = btn.innerHTML;
@@ -2121,15 +2372,24 @@ document.addEventListener('DOMContentLoaded', () => {
         const res = await fetchWithAuth('/api/hospital-suggestions', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ employeeNumber: empId, hospitalName, reason, arogyasri })
+          body: JSON.stringify({ 
+            employeeNumber: empId, 
+            patientName, 
+            age, 
+            relation, 
+            natureOfComplaint, 
+            hospitalName, 
+            remarks, 
+            referralBy 
+          })
         });
         
         if (!res.ok) {
           const err = await res.json();
-          throw new Error(err.error || 'Failed to save suggestion');
+          throw new Error(err.error || 'Failed to save referral');
         }
 
-        showToast('Hospital Suggestion saved successfully!', 'success');
+        showToast('Hospital Referral saved successfully!', 'success');
         hsForm.reset();
       } catch (err) {
         showToast('Save failed: ' + err.message, 'error');
@@ -2317,3 +2577,77 @@ function renderHospitalSuggestionsTable() {
   });
 }
 
+// Danger Zone Handlers
+document.getElementById('btn-delete-employee-data')?.addEventListener('click', async () => {
+  if (confirm('WARNING: This will permanently delete ALL Employee Master Data from the database. Are you absolutely sure you want to proceed?')) {
+    if (confirm('Please confirm again. This action is IRREVERSIBLE.')) {
+      try {
+        const res = await fetch('/api/danger/employees', { method: 'DELETE', headers: { 'Authorization': 'Bearer ' + jwtToken } });
+        if (!res.ok) throw new Error('Failed to delete employee data');
+        showToast('All employee master data has been deleted.', 'success');
+      } catch (e) {
+        showToast(e.message, 'error');
+      }
+    }
+  }
+});
+
+document.getElementById('btn-delete-patient-data')?.addEventListener('click', async () => {
+  if (confirm('WARNING: This will permanently delete ALL Patient Medical History, Medicine Records, and Hospital Referrals. Are you absolutely sure you want to proceed?')) {
+    if (confirm('Please confirm again. This action is IRREVERSIBLE.')) {
+      try {
+        const res = await fetch('/api/danger/patients', { method: 'DELETE', headers: { 'Authorization': 'Bearer ' + jwtToken } });
+        if (!res.ok) throw new Error('Failed to delete patient data');
+        showToast('All patient history has been deleted.', 'success');
+      } catch (e) {
+        showToast(e.message, 'error');
+      }
+    }
+  }
+});
+
+const opEmpDobInput = document.getElementById('emp-dob');
+const opEmpAgeInput = document.getElementById('emp-age');
+if(opEmpDobInput && opEmpAgeInput) {
+  opEmpDobInput.addEventListener('change', () => {
+    if(!opEmpDobInput.value) { opEmpAgeInput.value = ''; return; }
+    const dob = new Date(opEmpDobInput.value);
+    const today = new Date();
+    let age = today.getFullYear() - dob.getFullYear();
+    const m = today.getMonth() - dob.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) {
+      age--;
+    }
+    opEmpAgeInput.value = age;
+  });
+}
+
+const patDobInput = document.getElementById('pat-dob');
+const patAgeInput = document.getElementById('pat-age');
+if(patDobInput && patAgeInput) {
+  patDobInput.addEventListener('change', () => {
+    if(!patDobInput.value) { patAgeInput.value = ''; return; }
+    
+    let dobStr = patDobInput.value.trim();
+    let dob;
+    
+    // Parse DD/MM/YYYY or D/M/YYYY
+    if (dobStr.includes('/')) {
+      const parts = dobStr.split('/');
+      if (parts.length === 3) {
+        dob = new Date(parts[2], parts[1] - 1, parts[0]);
+      }
+    }
+    
+    if (!dob || isNaN(dob.getTime())) dob = new Date(dobStr);
+    if (isNaN(dob.getTime())) { patAgeInput.value = ''; return; }
+
+    const today = new Date();
+    let age = today.getFullYear() - dob.getFullYear();
+    const m = today.getMonth() - dob.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) {
+      age--;
+    }
+    patAgeInput.value = age > 0 ? age : 0;
+  });
+}

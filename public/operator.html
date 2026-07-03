@@ -25,7 +25,7 @@
     <!-- Sidebar Navigation -->
     <aside class="app-sidebar">
       <div class="sidebar-logo">
-        <i class="fa-solid fa-heart-pulse"></i>
+        <i class="fa-solid fa-heart-pulse live-heartbeat"></i>
         <span>OHC System</span>
       </div>
       
@@ -36,7 +36,7 @@
         </li>
         <li class="menu-item" data-view="employee-form-view">
           <i class="fa-solid fa-user-plus"></i>
-          <span>Register Employee</span>
+          <span>Register</span>
         </li>
         <li class="menu-item" data-view="patient-form-view">
           <i class="fa-solid fa-user-injured"></i>
@@ -47,21 +47,22 @@
           <span>Patient History</span>
         </li>
         <li class="menu-item" data-view="issue-history">
-          <i class="fa-solid fa-notes-medical"></i>
-          <span>Issue History</span>
+          <i class="fa-solid fa-file-medical"></i>
+          <span>Reports</span>
         </li>
         <li class="menu-item" data-view="search-history">
           <i class="fa-solid fa-folder-open"></i>
           <span>Employee Records</span>
         </li>
+        <li class="menu-item" data-view="hospital-report-view">
+          <i class="fa-solid fa-hospital"></i>
+          <span>Hospital Referral</span>
+        </li>
         <li class="menu-item" data-view="yearly-report-view">
           <i class="fa-solid fa-calendar-check"></i>
           <span>Yearly Report</span>
         </li>
-        <li class="menu-item" data-view="hospital-report-view">
-          <i class="fa-solid fa-hospital"></i>
-          <span>Hospital</span>
-        </li>
+
         <li class="menu-item" data-view="settings">
           <i class="fa-solid fa-sliders"></i>
           <span>Settings & Import</span>
@@ -274,8 +275,13 @@
               </div>
 
               <div class="form-group-col col-4">
-                <label for="emp-age">Age *</label>
-                <input type="number" id="emp-age" class="input-ctrl" required min="18" max="70" placeholder="e.g. 35">
+                <label for="emp-dob">Date of Birth *</label>
+                <input type="date" id="emp-dob" class="input-ctrl" required>
+              </div>
+
+              <div class="form-group-col col-4">
+                <label for="emp-age">Age (Auto)</label>
+                <input type="number" id="emp-age" class="input-ctrl" readonly placeholder="Calculated from DOB" style="background:var(--bg-secondary);cursor:not-allowed;">
               </div>
 
               <div class="form-section-title" style="margin-top: 1rem;">Optional Vitals Details (At the end)</div>
@@ -621,7 +627,7 @@
 
               <div class="form-group-col col-6">
                 <label for="pat-dob">Date of Birth</label>
-                <input type="text" id="pat-dob" class="input-ctrl" placeholder="Auto-filled from Employee ID" readonly style="background:var(--bg-secondary);cursor:not-allowed;">
+                <input type="text" id="pat-dob" class="input-ctrl" placeholder="ex: 19/2/1988">
               </div>
 
               <div class="form-group-col col-6">
@@ -631,7 +637,7 @@
 
               <div class="form-group-col col-6">
                 <label for="pat-age">Age *</label>
-                <input type="number" id="pat-age" class="input-ctrl" required min="18" max="70" placeholder="Auto-filled from Employee ID" readonly style="background:var(--bg-secondary);cursor:not-allowed;">
+                <input type="number" id="pat-age" class="input-ctrl" required min="18" max="70" placeholder="ex: 45" readonly style="background:var(--bg-secondary);cursor:not-allowed;">
               </div>
 
               <div class="form-group-col col-6">
@@ -652,44 +658,35 @@
                 </select>
               </div>
 
-              <div class="form-group-col col-12">
-                <label for="pat-issue">Issue / Complaint *</label>
-                <input type="text" id="pat-issue" list="issue-suggestions" class="input-ctrl" required placeholder="e.g. Headache, fever, cough">
+              <div class="form-group-col col-6">
+                <label for="pat-issue">Chief Complaint *</label>
+                <input type="text" id="pat-issue" list="issue-suggestions" class="input-ctrl" required placeholder="Select chief complaint">
                 <datalist id="issue-suggestions">
                   <option value="Abdomen Pain">
                   <option value="Acidity">
-                  <option value="Back Pain">
-                  <option value="Body Pains">
-                  <option value="Cold">
-                  <option value="Cough">
-                  <option value="Dog Bite">
-                  <option value="Eye Irritation">
-                  <option value="Fever">
-                  <option value="Finger Pain">
-                  <option value="Foot Pain">
-                  <option value="Hand Finger Pain">
+                  <option value="Chemical Inhalation / Spillage">
+                  <option value="DOG BITE">
+                  <option value="Eye / Ear Irritation">
+                  <option value="Fever / Cold / Cough">
                   <option value="Headache">
-                  <option value="Joint Pains">
-                  <option value="Knee Pain">
-                  <option value="Left Foot Finger Pain">
-                  <option value="Left Shoulder Pain">
-                  <option value="Leg Pain">
-                  <option value="Motions">
-                  <option value="Neck Pain">
-                  <option value="Pain">
-                  <option value="Right Hand Pain">
-                  <option value="Right Knee Pain">
-                  <option value="Right Leg Pain">
-                  <option value="Right Shoulder Pain">
-                  <option value="Shoulder Pain">
-                  <option value="Skin Irritation">
+                  <option value="Hypertension">
+                  <option value="Indigestion">
+                  <option value="Joint / Back / Body Pains">
+                  <option value="Motions / Vomitings">
+                  <option value="Mouth ulcers">
+                  <option value="Skin Irritation / Allergy">
+                  <option value="Throat pain">
                   <option value="Tooth Pain">
-                  <option value="Vomiting">
-                  <option value="Weakness">
-                  <option value="Wound Pain">
-                  <option value="Wrist Pain">
+                  <option value="Weekness">
+                  <option value="Wounds">
                 </datalist>
               </div>
+
+              <div class="form-group-col col-12">
+                <label for="pat-manual-complaint">Complaint (Optional)</label>
+                <input type="text" id="pat-manual-complaint" class="input-ctrl" placeholder="Enter specific complaint details manually">
+              </div>
+
               <div class="form-group-col col-6">
                 <label for="pat-tablets">Tablets Given <span style="color:var(--text-muted);font-weight:400;">(Opt)</span></label>
                 <input type="text" id="pat-tablets" list="tablet-suggestions" class="input-ctrl" placeholder="e.g. Ibuprofen 400mg">
@@ -774,6 +771,7 @@
                 <select id="pat-firstaid" class="input-ctrl" required>
                   <option value="" disabled selected>Select Action</option>
                   <option value="First Aid Done">First Aid Done</option>
+                  <option value="Medication Issued">Medication Issued</option>
                   <option value="Referred to Hospital">Referred to Hospital</option>
                 </select>
               </div>
@@ -1138,8 +1136,8 @@
             <div class="stat-card">
               <div class="stat-icon" style="background:rgba(245,158,11,0.15);color:#f59e0b;"><i class="fa-solid fa-file-medical"></i></div>
               <div class="stat-info">
-                <div class="stat-value" id="ph-total-reports">0</div>
-                <div class="stat-label">Lab Reports</div>
+                <div class="stat-value" id="ph-common-issue" style="font-size: 1.1rem; line-height: 1.2; word-break: break-word;">—</div>
+                <div class="stat-label">Most Common Issue</div>
               </div>
             </div>
             <div class="stat-card">
@@ -1453,22 +1451,26 @@
       <!-- View: Issue History -->
       <div id="view-issue-history" class="content-body view-section" style="display: none;">
         <div class="glass-card">
-          <div class="card-header-flex" style="flex-wrap: wrap; gap: 1rem;">
-            <span class="card-title"><i class="fa-solid fa-notes-medical" style="color: var(--primary);"></i> Global Issue History</span>
-            
-            <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-              <input type="date" id="ih-from-date" class="input-ctrl" style="max-width: 150px; font-size: 0.85rem;">
-              <span style="color: var(--text-muted);">to</span>
-              <input type="date" id="ih-to-date" class="input-ctrl" style="max-width: 150px; font-size: 0.85rem;">
-              <button class="btn btn-primary" onclick="loadIssueHistory()" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">Filter</button>
+          <div style="margin-bottom: 1rem;">
+            <div style="margin-bottom: 0.75rem;">
+              <span class="card-title"><i class="fa-solid fa-file-medical" style="color: var(--primary);"></i> Global Reports</span>
             </div>
+            <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+              <input type="date" id="ih-from-date" class="input-ctrl" style="width: 140px; font-size: 0.85rem;">
+              <span style="color: var(--text-muted); font-size: 0.85rem;">to</span>
+              <input type="date" id="ih-to-date" class="input-ctrl" style="width: 140px; font-size: 0.85rem;">
+              <button class="btn btn-primary" onclick="loadIssueHistory()" style="padding: 0.4rem 0.8rem; font-size: 0.85rem; white-space: nowrap;"><i class="fa-solid fa-filter"></i> Filter</button>
+              <button class="btn btn-secondary" onclick="exportActiveHistoryExcel()" id="btn-export-issues" style="padding: 0.4rem 0.8rem; font-size: 0.85rem; white-space: nowrap;"><i class="fa-solid fa-file-excel" style="color: green;"></i> Export</button>
+            </div>
+          </div>
 
-            <button class="btn btn-secondary" onclick="exportIssueHistoryExcel()" id="btn-export-issues">
-              <i class="fa-solid fa-file-excel" style="color: green;"></i> Export
-            </button>
+          <!-- History Tabs -->
+          <div style="display: flex; gap: 1rem; margin-top: 1rem;">
+            <button class="btn btn-primary" id="btn-tab-patients" onclick="switchHistoryTab('patients')" style="flex: 1; padding: 0.5rem;"><i class="fa-solid fa-user-injured"></i> Patients</button>
+            <button class="btn btn-secondary" id="btn-tab-hospitals" onclick="switchHistoryTab('hospitals')" style="flex: 1; padding: 0.5rem;"><i class="fa-solid fa-hospital-user"></i> Hospitals</button>
           </div>
           
-          <div class="table-container" style="margin-top: 1rem;">
+          <div class="table-container" style="margin-top: 1rem;" id="container-patients-history">
             <table class="data-table" id="issue-history-table">
               <thead>
                 <tr>
@@ -1498,6 +1500,36 @@
               </thead>
               <tbody id="issue-history-body">
                 <tr><td colspan="10" style="text-align:center;">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="table-container" style="margin-top: 1rem; display: none;" id="container-hospitals-history">
+            <table class="data-table" id="referral-history-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Emp No</th>
+                  <th>Employee Name</th>
+                  <th>Patient Name</th>
+                  <th>Relation</th>
+                  <th>Complaint</th>
+                  <th>Referral Hospital</th>
+                  <th>Referral By</th>
+                </tr>
+                <tr class="filter-row">
+                  <th><input type="text" class="input-ctrl" onkeyup="filterReferralHistoryTable()" placeholder="Filter..."></th>
+                  <th><input type="text" class="input-ctrl" onkeyup="filterReferralHistoryTable()" placeholder="Filter..."></th>
+                  <th><input type="text" class="input-ctrl" onkeyup="filterReferralHistoryTable()" placeholder="Filter..."></th>
+                  <th><input type="text" class="input-ctrl" onkeyup="filterReferralHistoryTable()" placeholder="Filter..."></th>
+                  <th><select class="input-ctrl" onchange="filterReferralHistoryTable()" id="rh-filter-relation"><option value="">All</option></select></th>
+                  <th><input type="text" class="input-ctrl" onkeyup="filterReferralHistoryTable()" placeholder="Filter..."></th>
+                  <th><select class="input-ctrl" onchange="filterReferralHistoryTable()" id="rh-filter-hospital"><option value="">All</option></select></th>
+                  <th><input type="text" class="input-ctrl" onkeyup="filterReferralHistoryTable()" placeholder="Filter..."></th>
+                </tr>
+              </thead>
+              <tbody id="referral-history-body">
+                <tr><td colspan="8" style="text-align:center;">Loading...</td></tr>
               </tbody>
             </table>
           </div>
@@ -1538,109 +1570,99 @@
       <!-- View: Hospital Report -->
       <div id="view-hospital-report-view" class="content-body view-section" style="display: none;">
         
-        <div style="display: flex; gap: 1rem; margin-bottom: 2rem;">
-          <button class="btn btn-primary" id="btn-show-suggest" style="flex: 1; padding: 1rem; font-size: 1.1rem;"><i class="fa-solid fa-hospital-user"></i> Suggesting to Hospital</button>
-          <button class="btn btn-secondary" id="btn-show-upload" style="flex: 1; padding: 1rem; font-size: 1.1rem;"><i class="fa-solid fa-cloud-arrow-up"></i> Uploading the Reports</button>
-        </div>
 
-        <!-- Option 1: Suggesting to Hospital -->
+
+        <!-- Option 1: Creating Hospital Referral -->
         <div id="section-suggest-hospital" class="glass-card" style="margin-bottom: 2rem; display: block;">
           <div class="card-header-flex">
-            <span class="card-title"><i class="fa-solid fa-hospital-user" style="color: var(--warning);"></i> Suggesting to Hospital</span>
+            <span class="card-title"><i class="fa-solid fa-hospital-user" style="color: var(--warning);"></i> Creating Hospital Referral</span>
           </div>
           <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 1.5rem;">
-            Record a suggestion/referral for an employee to visit a specific hospital.
+            Create a hospital referral for an employee or their relative.
           </p>
           <form id="hospital-suggest-form">
-            <div class="form-grid">
-              <div class="form-group">
+            <div class="form-grid-12">
+              <div class="form-group-col col-6">
                 <label for="hs-emp-id">Employee ID *</label>
                 <input type="text" id="hs-emp-id" class="input-ctrl" required placeholder="e.g. EMP456">
               </div>
-              <div class="form-group">
+              <div class="form-group-col col-6">
                 <label for="hs-emp-name">Employee Name</label>
                 <input type="text" id="hs-emp-name" class="input-ctrl" readonly placeholder="Auto-populated" style="background-color: var(--bg-body); cursor: not-allowed;">
               </div>
-              <div class="form-group" style="display:flex; align-items:center; gap:0.5rem; margin-top:2rem;">
-                <input type="checkbox" id="hs-arogyasri" style="width:1.2rem; height:1.2rem; cursor:pointer;">
-                <label for="hs-arogyasri" style="margin-bottom:0; cursor:pointer; font-weight:600; color:var(--text-main);">Arogyasri (If possible)</label>
+              <div class="form-group-col col-6">
+                <label for="hs-emp-age">Employee Age</label>
+                <input type="text" id="hs-emp-age" class="input-ctrl" readonly placeholder="Auto-populated" style="background-color: var(--bg-body); cursor: not-allowed;">
               </div>
-              <div class="form-group">
-                <label for="hs-hospital-name">Hospital Name *</label>
+              <div class="form-group-col col-6">
+                <label for="hs-emp-designation">Designation</label>
+                <input type="text" id="hs-emp-designation" class="input-ctrl" readonly placeholder="Auto-populated" style="background-color: var(--bg-body); cursor: not-allowed;">
+              </div>
+              <div class="form-group-col col-6">
+                <label for="hs-patient-name">Patient Name *</label>
+                <input type="text" id="hs-patient-name" class="input-ctrl" required placeholder="Name of patient">
+              </div>
+              <div class="form-group-col col-6">
+                <label for="hs-age">Age *</label>
+                <input type="number" id="hs-age" class="input-ctrl" required placeholder="e.g. 35">
+              </div>
+              <div class="form-group-col col-6">
+                <label for="hs-relation">Relation *</label>
+                <select id="hs-relation" class="input-ctrl" required>
+                  <option value="" disabled selected>Select Relation</option>
+                  <option value="Self">Self</option>
+                  <option value="Father">Father</option>
+                  <option value="Mother">Mother</option>
+                  <option value="Son">Son</option>
+                  <option value="Daughter">Daughter</option>
+                  <option value="Husband">Husband</option>
+                  <option value="Spouse">Spouse</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div class="form-group-col col-6">
+                <label for="hs-nature-complaint">Nature of Complaint *</label>
+                <input type="text" id="hs-nature-complaint" class="input-ctrl" required placeholder="e.g. Fever, Injury">
+              </div>
+              <div class="form-group-col col-6">
+                <label for="hs-hospital-name">Referral Hospital *</label>
                 <select id="hs-hospital-name" class="input-ctrl" required>
                   <option value="" disabled selected>Select a Hospital</option>
                   <option value="Tirumula Medical Center">Tirumula Medical Center</option>
+                  <option value="Trimula Medical Center">Trimula Medical Center</option>
                   <option value="Prime Hospital">Prime Hospital</option>
                   <option value="Sri Sai Medicare">Sri Sai Medicare</option>
                   <option value="Gaggu Hospital">Gaggu Hospital</option>
+                  <option value="Baggu Hospital">Baggu Hospital</option>
                   <option value="Medicover">Medicover</option>
                   <option value="Kims">Kims</option>
                   <option value="Vijaya Diagnitics">Vijaya Diagnitics</option>
                   <option value="GEMS">GEMS</option>
                 </select>
               </div>
-              <div class="form-group">
-                <label for="hs-reason">Reason *</label>
-                <input type="text" id="hs-reason" class="input-ctrl" required placeholder="e.g. Further evaluation, Specialist consult">
+              <div class="form-group-col col-6">
+                <label for="hs-referral-by">Referral By *</label>
+                <select id="hs-referral-by" class="input-ctrl" required>
+                  <option value="" disabled selected>Select Referral By</option>
+                  <option value="Surya lingam">Surya lingam</option>
+                  <option value="Ramana">Ramana</option>
+                  <option value="Krishna">Krishna</option>
+                  <option value="Baskar">Baskar</option>
+                  <option value="Bhaskar">Bhaskar</option>
+                </select>
+              </div>
+              <div class="form-group-col col-12">
+                <label for="hs-remarks">Remarks</label>
+                <input type="text" id="hs-remarks" class="input-ctrl" placeholder="Any additional notes">
               </div>
             </div>
             <div class="form-actions" style="margin-top:1.5rem;">
-              <button type="submit" class="btn btn-primary" id="hs-submit-btn"><i class="fa-solid fa-paper-plane"></i> Save Suggestion</button>
+              <button type="submit" class="btn btn-primary" id="hs-submit-btn"><i class="fa-solid fa-paper-plane"></i> Save Referral</button>
             </div>
           </form>
         </div>
 
-        <!-- Option 2: Uploading the Reports -->
-        <div id="section-upload-hospital" class="glass-card" style="display: none;">
-          <div class="card-header-flex">
-            <span class="card-title"><i class="fa-solid fa-hospital" style="color: var(--primary);"></i> Uploading the Reports</span>
-          </div>
-          <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 1.5rem;">
-            Upload an external hospital report as a PDF file.
-          </p>
-          <form id="hospital-report-form">
-            <div class="form-grid">
-              <div class="form-group">
-                <label for="hr-emp-id">Employee ID *</label>
-                <input type="text" id="hr-emp-id" class="input-ctrl" required placeholder="e.g. EMP456">
-              </div>
-              <div class="form-group">
-                <label for="hr-emp-name">Employee Name</label>
-                <input type="text" id="hr-emp-name" class="input-ctrl" readonly placeholder="Auto-populated" style="background-color: var(--bg-body); cursor: not-allowed;">
-              </div>
-              <div class="form-group">
-                <label for="hr-hospital-name">Hospital Name *</label>
-                <select id="hr-hospital-name" class="input-ctrl" required>
-                  <option value="" disabled selected>Select a Hospital</option>
-                  <option value="Tirumula Medical Center">Tirumula Medical Center</option>
-                  <option value="Prime Hospital">Prime Hospital</option>
-                  <option value="Sri Sai Medicare">Sri Sai Medicare</option>
-                  <option value="Gaggu Hospital">Gaggu Hospital</option>
-                  <option value="Medicover">Medicover</option>
-                  <option value="Kims">Kims</option>
-                  <option value="Vijaya Diagnitics">Vijaya Diagnitics</option>
-                  <option value="GEMS">GEMS</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label for="hr-file">Select PDF Report *</label>
-                <input type="file" id="hr-file" accept="application/pdf" class="input-ctrl" required>
-              </div>
-              <div class="form-group">
-                <label for="hr-amount">Amount Spent</label>
-                <input type="number" id="hr-amount" class="input-ctrl" min="0" placeholder="e.g. 5000">
-              </div>
-            </div>
-            <div style="margin-top:1.5rem; display:flex; align-items:center; gap:0.75rem; padding: 1rem; background: rgba(var(--primary-rgb), 0.05); border-radius: 8px;">
-              <input type="checkbox" id="hr-close-case" style="width:1.5rem; height:1.5rem; cursor:pointer;">
-              <label for="hr-close-case" style="margin-bottom:0; cursor:pointer; font-weight:600; color:var(--text-main);">Close Case (Patient Discharged & Billing Finalized)</label>
-            </div>
-            <input type="hidden" id="hr-suggestion-id" value="">
-            <div class="form-actions" style="margin-top:1.5rem; display:flex; gap:1rem;">
-              <button type="submit" class="btn btn-primary" id="hr-submit-btn" style="flex:1;"><i class="fa-solid fa-cloud-arrow-up"></i> Upload Hospital Report</button>
-            </div>
-          </form>
-        </div>
+
       </div>
 
       <!-- View 4: Search & Records History -->
@@ -1722,7 +1744,7 @@
               <span class="card-title"><i class="fa-solid fa-users" style="color: var(--primary);"></i> Bulk Import Employee Master Data</span>
             </div>
             <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 1.5rem;">
-              Upload an Excel/CSV file to create or update employee profiles. Columns should include Name, Emp No, Age, Designation, etc.
+              Upload an Excel/CSV file to create or update employee profiles. Columns should include Name, Emp No, Date of Birth, Designation, etc.
             </p>
             <div class="file-upload-zone" id="import-drop-zone-employees">
               <i class="fa-solid fa-cloud-arrow-up"></i>
@@ -1732,7 +1754,7 @@
             </div>
             <div style="margin-top: 1rem; padding: 0.75rem; background: var(--bg-secondary); border-radius: var(--radius-sm); font-size: 0.8rem; border-left: 3px solid var(--primary);">
               <strong style="color: var(--text-primary);">Excel Columns (Recommended):</strong><br>
-              <code style="color: var(--primary);">Emp No</code>, <code>Name</code>, <code>Designation</code>, <code>Work Location</code>, <code>Age</code>, <code>Height</code>, <code>Weight</code>, <code>Pulse</code>, <code>BP</code>
+              <code style="color: var(--primary);">Emp No</code>, <code>Name</code>, <code>Designation</code>, <code>Work Location</code>, <code>Date of Birth</code>, <code>Height</code>, <code>Weight</code>, <code>Pulse</code>, <code>BP</code>
             </div>
           </div>
 
@@ -1752,10 +1774,28 @@
             </div>
             <div style="margin-top: 1rem; padding: 0.75rem; background: var(--bg-secondary); border-radius: var(--radius-sm); font-size: 0.8rem; border-left: 3px solid var(--accent);">
               <strong style="color: var(--text-primary);">Excel Columns (Recommended):</strong><br>
-              <code style="color: var(--accent);">Emp No</code>, <code>Issued Date</code>, <code>Issue / Complaint</code>, <code>Tablets Given</code>, <code>Quantity</code>, <code>HTN</code>, <code>DM</code>, <code>RBS</code>
+              <code style="color: var(--accent);">Emp No</code>, <code>Issued Date</code>, <code>Most Common Issue</code>, <code>Tablets Given</code>, <code>Quantity</code>, <code>HTN</code>, <code>DM</code>, <code>RBS</code>
+              </div>
             </div>
           </div>
-        </div>
+
+          <div class="glass-card" style="margin-top: 1.5rem; border: 1px solid rgba(239, 68, 68, 0.3); background: rgba(239, 68, 68, 0.02);">
+            <div class="card-header-flex">
+              <span class="card-title" style="color: #ef4444;"><i class="fa-solid fa-triangle-exclamation"></i> Danger Zone</span>
+            </div>
+            <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 1.5rem;">
+              These actions are irreversible. Please proceed with caution.
+            </p>
+            <div style="display: flex; gap: 1rem;">
+              <button class="btn btn-outline" id="btn-delete-employee-data" style="color: #ef4444; border-color: #ef4444;">
+                <i class="fa-solid fa-trash-can"></i> Delete Employee Data
+              </button>
+              <button class="btn btn-outline" id="btn-delete-patient-data" style="color: #ef4444; border-color: #ef4444;">
+                <i class="fa-solid fa-trash-can"></i> Delete Patient Data
+              </button>
+            </div>
+          </div>
+
           <!-- Progress Bar Section -->
           <div id="import-progress-container" style="display: none; margin-top: 1.5rem; background: var(--bg-secondary); padding: 1rem; border-radius: 8px;">
             <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem; font-weight: 500;">

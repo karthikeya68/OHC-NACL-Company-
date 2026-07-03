@@ -4,18 +4,17 @@ global.crypto = crypto;
 if (!globalThis.crypto) {
   globalThis.crypto = crypto.webcrypto;
 }
-const mongoose = require('mongoose');
+const { Op } = require('sequelize');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 const net = require('net');
-const { Operator, Employee, TestReport, Medicine, UploadedFile, AuditLog, HospitalSuggestion } = require('./models');
+const { sequelize, Operator, Employee, TestReport, Medicine, UploadedFile, AuditLog, HospitalSuggestion } = require('./models');
 
 const PORT_REG = 1290;
 const PORT_APP = 9012;
-const MONGO_URI = 'mongodb://127.0.0.1:27017/caretaker';
 const JWT_SECRET = 'ohc-management-secret-key-2026';
 
 // ==========================================
@@ -54,19 +53,19 @@ const storage = multer.diskStorage({
 });
 const upload = multer({ storage });
 
-// Connect to MongoDB
-mongoose.connect(MONGO_URI)
+// Connect to MySQL via Sequelize
+sequelize.sync()
   .then(async () => {
-    console.log('[MongoDB] Connected successfully via Mongoose.');
+    console.log('[MySQL] Connected successfully via Sequelize.');
     // Seed default operator if none exist
-    const count = await Operator.countDocuments();
+    const count = await Operator.count();
     if (count === 0) {
       const hash = await bcrypt.hash('password123', 10);
-      await new Operator({ fullName: 'Admin Operator', employeeId: 'EMP100', email: 'admin@ohc.com', mobile: '9999999999', passwordHash: hash }).save();
+      await Operator.create({ id: crypto.randomUUID().replace(/-/g, '').substring(0, 24), fullName: 'Admin Operator', employeeId: 'EMP100', email: 'admin@ohc.com', mobile: '9999999999', passwordHash: hash });
       console.log('[OHC] Default operator seeded: EMP100 / password123');
     }
   })
-  .catch(err => console.error('[MongoDB] Error connecting:', err.message));
+  .catch(err => console.error('[MySQL] Error connecting:', err.message));
 
 // ==========================================
 // JWT Middleware
@@ -86,39 +85,104 @@ function authMiddleware(req, res, next) {
 }
 
 // ==========================================
-// REGISTRATION SERVER (PORT 1290)
+// ADMIN PORTAL SERVER (PORT 1290)
 // ==========================================
 const regApp = express();
 regApp.use(express.json());
 regApp.use(express.static(path.join(__dirname, 'public')));
 
-regApp.post('/api/register', async (req, res) => {
-  try {
-    const { fullName, employeeId, email, mobile, password, confirmPassword } = req.body;
-    if (!fullName || !employeeId || !email || !mobile || !password || !confirmPassword)
-      return res.status(400).json({ error: 'All fields are required.' });
-    if (password !== confirmPassword)
-      return res.status(400).json({ error: 'Passwords do not match.' });
-    if (password.length < 6)
-      return res.status(400).json({ error: 'Password must be at least 6 characters long.' });
+regApp.post('/api/admin/login', (req, res) => {
+  const { username, password } = req.body;
+  if (username === 'admin' && password === 'OHC@Application') {
+    const token = jwt.sign({ role: 'admin' }, JWT_SECRET, { expiresIn: '2h' });
+    return res.json({ success: true, token });
+  }
+  res.status(401).json({ error: 'Invalid Admin Credentials' });
+});
 
-    if (await Operator.findOne({ employeeId }))
-      return res.status(400).json({ error: 'Employee ID is already registered.' });
-    if (await Operator.findOne({ email }))
-      return res.status(400).json({ error: 'Email is already registered.' });
+// Admin Auth Middleware
+function adminAuthMiddleware(req, res, next) {
+  const authHeader = req.headers['authorization'];
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(403).json({ error: 'Unauthorized: Admin login required' });
+  }
+  const token = authHeader.split(' ')[1];
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET);
+    if (decoded.role !== 'admin') throw new Error('Not admin');
+    next();
+  } catch (err) {
+    return res.status(403).json({ error: 'Unauthorized: Invalid or expired admin token' });
+  }
+}
+
+regApp.get('/api/admin/operators', adminAuthMiddleware, async (req, res) => {
+  try {
+    const operators = await Operator.findAll({ attributes: ['id', 'fullName', 'employeeId', 'email'] });
+    res.json({ success: true, operators });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+regApp.get('/api/admin/employees/:id', adminAuthMiddleware, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const employee = await Employee.findOne({ where: { employeeNumber: id } });
+    if (!employee) return res.status(404).json({ error: 'Employee not found' });
+    res.json({ success: true, employee: { name: employee.name } });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+regApp.post('/api/admin/operators', adminAuthMiddleware, async (req, res) => {
+  try {
+    const { employeeId, password } = req.body;
+    if (!employeeId || !password) return res.status(400).json({ error: 'Employee ID and password are required.' });
+
+    if (await Operator.findOne({ where: { employeeId } }))
+      return res.status(400).json({ error: 'Employee ID is already registered as an Operator.' });
+    
+    const employee = await Employee.findOne({ where: { employeeNumber: employeeId } });
+    if (!employee) {
+      return res.status(400).json({ error: 'Employee ID not found in database. Please add the employee first.' });
+    }
+
+    const fullName = employee.name;
+    const email = `${employeeId.toLowerCase()}@ohc.local`;
+    const mobile = '0000000000';
 
     const passwordHash = await bcrypt.hash(password, 10);
-    const operator = new Operator({ fullName, employeeId, email, mobile, passwordHash });
+    const operator = await Operator.create({ id: crypto.randomUUID().replace(/-/g, '').substring(0, 24), fullName, employeeId, email, mobile, passwordHash });
+    await AuditLog.create({ id: crypto.randomUUID().replace(/-/g, '').substring(0, 24), action: `Operator ${fullName} (${employeeId}) created by Admin.` });
+    res.status(201).json({ success: true, message: 'Operator assigned successfully.' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+regApp.put('/api/admin/operators/:id/password', adminAuthMiddleware, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { newPassword } = req.body;
+    if (!newPassword || newPassword.length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters.' });
+    
+    const operator = await Operator.findByPk(id);
+    if (!operator) return res.status(404).json({ error: 'Operator not found.' });
+
+    operator.passwordHash = await bcrypt.hash(newPassword, 10);
     await operator.save();
-    await new AuditLog({ action: `Operator ${fullName} (${employeeId}) registered.` }).save();
-    res.status(201).json({ success: true, message: 'Operator registered successfully.' });
+    
+    await AuditLog.create({ id: crypto.randomUUID().replace(/-/g, '').substring(0, 24), action: `Admin changed password for operator ${operator.fullName} (${operator.employeeId}).` });
+    res.json({ success: true, message: 'Password updated successfully.' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
 regApp.get(/^(.*)$/, (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'register.html'));
+  res.sendFile(path.join(__dirname, 'public', 'admin-portal.html'));
 });
 
 // ==========================================
@@ -138,7 +202,9 @@ app.post('/api/login', async (req, res) => {
       return res.status(400).json({ error: 'Please provide credentials and password.' });
 
     const operator = await Operator.findOne({
-      $or: [{ employeeId: employeeIdOrEmail }, { email: employeeIdOrEmail }]
+      where: {
+        [Op.or]: [{ employeeId: employeeIdOrEmail }, { email: employeeIdOrEmail }]
+      }
     });
     if (!operator) return res.status(400).json({ error: 'Invalid Employee ID/Email or Password.' });
 
@@ -146,26 +212,30 @@ app.post('/api/login', async (req, res) => {
     if (!isMatch) return res.status(400).json({ error: 'Invalid Employee ID/Email or Password.' });
 
     const token = jwt.sign(
-      { operatorId: operator._id, employeeId: operator.employeeId, fullName: operator.fullName },
+      { operatorId: operator.id, employeeId: operator.employeeId, fullName: operator.fullName },
       JWT_SECRET,
       { expiresIn: '24h' }
     );
-    await new AuditLog({ operatorId: operator._id, action: 'Operator logged in.' }).save();
+    await AuditLog.create({ id: crypto.randomUUID().replace(/-/g, '').substring(0, 24), operatorId: operator.id.toString(), action: 'Operator logged in.' });
     res.json({ success: true, token, operator: { fullName: operator.fullName, employeeId: operator.employeeId, email: operator.email } });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
+app.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'login.html'));
+});
+
 // --- Status ---
 app.get('/api/status', (req, res) => {
-  res.json({ connected: mongoose.connection.readyState === 1 });
+  res.json({ connected: true });
 });
 
 // --- Dashboard Stats ---
 app.get('/api/dashboard/stats', authMiddleware, async (req, res) => {
   try {
-    const totalEmployees = await Employee.countDocuments();
+    const totalEmployees = await Employee.count();
     
     // Parse from/to dates or default to today
     const now = new Date();
@@ -177,18 +247,26 @@ app.get('/api/dashboard/stats', authMiddleware, async (req, res) => {
     toDate.setHours(23, 59, 59, 999);
 
     // Count patient visits (Medicine records) within the range
-    const todayCheckups = await Medicine.countDocuments({ issuedDate: { $gte: fromDate, $lte: toDate } });
+    const todayCheckups = await Medicine.count({ where: { issuedDate: { [Op.gte]: fromDate, [Op.lte]: toDate } } });
     
     // Count ALL-TIME patient visits
-    const totalCheckups = await Medicine.countDocuments();
+    const totalCheckups = await Medicine.count();
     
     // Fetch the actual patient visits for the range
-    const todayPatients = await Medicine.find({ issuedDate: { $gte: fromDate, $lte: toDate } })
-      .populate('employeeId', 'name employeeNumber designation workLocation')
-      .sort({ issuedDate: -1 })
-      .limit(50); // increased limit to 50 since it could be a date range
+    const todayPatientsRaw = await Medicine.findAll({ 
+      where: { issuedDate: { [Op.gte]: fromDate, [Op.lte]: toDate } },
+      include: [{ model: Employee, attributes: ['name', 'employeeNumber', 'designation', 'workLocation'] }],
+      order: [['issuedDate', 'DESC']],
+      limit: 50 
+    });
+    const todayPatients = todayPatientsRaw.map(m => {
+      const json = m.toJSON();
+      json.employeeId = json.Employee;
+      delete json.Employee;
+      return json;
+    });
 
-    const recentEmployees = await Employee.find().sort({ createdAt: -1 }).limit(5);
+    const recentEmployees = await Employee.findAll({ order: [['createdAt', 'DESC']], limit: 5 });
     
     res.json({ totalEmployees, todayCheckups, totalCheckups, todayPatients, recentEmployees });
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -202,7 +280,7 @@ app.get('/api/dashboard/analytics', authMiddleware, async (req, res) => {
     const fromQuery = req.query.from;
     const toQuery = req.query.to;
 
-    let complaintsMatch = { issue: { $ne: '' } };
+    let complaintsMatch = { issue: { [Op.ne]: '' } };
 
     if (fromQuery && toQuery) {
       const fromDate = new Date(fromQuery);
@@ -210,12 +288,12 @@ app.get('/api/dashboard/analytics', authMiddleware, async (req, res) => {
       fromDate.setHours(0, 0, 0, 0);
       toDate.setHours(23, 59, 59, 999);
       
-      complaintsMatch.issuedDate = { $gte: fromDate, $lte: toDate };
+      complaintsMatch.issuedDate = { [Op.gte]: fromDate, [Op.lte]: toDate };
 
-      // Prevent huge loops if the date range is accidentally too large (limit to 60 days)
+      // Prevent huge loops if the date range is accidentally too large (limit to 366 days)
       const diffTime = Math.abs(toDate - fromDate);
       const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-      const maxDays = Math.min(diffDays + 1, 60);
+      const maxDays = Math.min(diffDays + 1, 366);
 
       let currentDate = new Date(fromDate);
       for (let i = 0; i < maxDays; i++) {
@@ -224,7 +302,7 @@ app.get('/api/dashboard/analytics', authMiddleware, async (req, res) => {
         const end = new Date(currentDate);
         end.setHours(23, 59, 59, 999);
 
-        const count = await Medicine.countDocuments({ issuedDate: { $gte: start, $lte: end } });
+        const count = await Medicine.count({ where: { issuedDate: { [Op.gte]: start, [Op.lte]: end } } });
         labels.push(currentDate.toLocaleDateString('default', { month: 'short', day: 'numeric' }));
         checkupData.push(count);
 
@@ -236,17 +314,20 @@ app.get('/api/dashboard/analytics', authMiddleware, async (req, res) => {
         d.setMonth(d.getMonth() - i);
         const start = new Date(d.getFullYear(), d.getMonth(), 1);
         const end = new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59, 999);
-        const count = await Medicine.countDocuments({ issuedDate: { $gte: start, $lte: end } });
+        const count = await Medicine.count({ where: { issuedDate: { [Op.gte]: start, [Op.lte]: end } } });
         labels.push(d.toLocaleString('default', { month: 'short' }));
         checkupData.push(count);
       }
     }
 
-    const complaints = await Medicine.aggregate([
-      { $match: complaintsMatch },
-      { $group: { _id: '$issue', count: { $sum: 1 } } },
-      { $sort: { count: -1 } }
-    ]);
+    const complaintsRaw = await Medicine.findAll({
+      where: complaintsMatch,
+      attributes: ['issue', [sequelize.fn('COUNT', sequelize.col('id')), 'count']],
+      group: ['issue'],
+      order: [[sequelize.literal('count'), 'DESC']]
+    });
+    
+    const complaints = complaintsRaw.map(c => ({ _id: c.issue, count: c.get('count') }));
 
     res.json({
       checkups: { labels, data: checkupData },
@@ -262,23 +343,31 @@ app.get('/api/issues/history', authMiddleware, async (req, res) => {
     let query = {};
     if (from || to) {
       query.issuedDate = {};
-      if (from) query.issuedDate.$gte = new Date(from);
+      if (from) query.issuedDate[Op.gte] = new Date(from);
       if (to) {
         const toDate = new Date(to);
         toDate.setHours(23, 59, 59, 999);
-        query.issuedDate.$lte = toDate;
+        query.issuedDate[Op.lte] = toDate;
       }
     }
-    const medicines = await Medicine.find(query)
-      .populate('employeeId', 'employeeNumber name designation workLocation')
-      .sort({ issuedDate: -1 })
-      .lean();
+    const medicinesRaw = await Medicine.findAll({
+      where: query,
+      include: [{ model: Employee, attributes: ['employeeNumber', 'name', 'designation', 'workLocation'] }],
+      order: [['issuedDate', 'DESC']]
+    });
+    
+    let medicines = medicinesRaw.map(m => {
+      const json = m.toJSON();
+      json.employeeId = json.Employee;
+      delete json.Employee;
+      return json;
+    });
       
     // Fetch corresponding operator names
     const operatorIds = [...new Set(medicines.map(m => m.operatorId).filter(Boolean))];
-    const operators = await Operator.find({ operatorId: { $in: operatorIds } }).select('operatorId name').lean();
+    const operators = await Operator.findAll({ where: { employeeId: { [Op.in]: operatorIds } }, attributes: ['employeeId', 'fullName'] });
     const operatorMap = {};
-    operators.forEach(op => { operatorMap[op.operatorId] = op.name; });
+    operators.forEach(op => { operatorMap[op.employeeId] = op.fullName; });
     
     medicines.forEach(m => {
       m.operatorName = operatorMap[m.operatorId] || m.operatorId;
@@ -291,7 +380,7 @@ app.get('/api/issues/history', authMiddleware, async (req, res) => {
 // --- Save / Update Employee ---
 app.get('/api/employees/all', authMiddleware, async (req, res) => {
   try {
-    const employees = await Employee.find().sort({ name: 1 });
+    const employees = await Employee.findAll({ order: [['name', 'ASC']] });
     res.json(employees);
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -300,20 +389,31 @@ app.post('/api/employees', authMiddleware, async (req, res) => {
   try {
     const {
       name, employeeNumber, designation, department, employmentType, category, dob, workLocation,
-      age, height, weight, pulse, bp, sugar, issue, tabletsGiven, quantity,
+      height, weight, pulse, bp, sugar, issue, tabletsGiven, quantity,
       temperature, firstAid, visitCategory,
       remark, attendedBy,
       addReport, reportDate, ...reportData
     } = req.body;
 
-    if (!name || !employeeNumber || !designation || !workLocation || !age)
-      return res.status(400).json({ error: 'All compulsory details are required (Name, Emp ID, Designation, Work Location, Age).' });
+    if (!name || !employeeNumber || !designation || !workLocation)
+      return res.status(400).json({ error: 'All compulsory details are required (Name, Emp ID, Designation, Work Location).' });
 
-    let employee = await Employee.findOne({ employeeNumber });
+    let age = Number(req.body.age) || 0;
+    if (dob && age === 0) {
+      const dobDate = new Date(dob);
+      if (!isNaN(dobDate.getTime())) {
+        const today = new Date();
+        age = today.getFullYear() - dobDate.getFullYear();
+        const m = today.getMonth() - dobDate.getMonth();
+        if (m < 0 || (m === 0 && today.getDate() < dobDate.getDate())) age--;
+      }
+    }
+
+    let employee = await Employee.findOne({ where: { employeeNumber } });
     let isNew = false;
 
     if (!employee) {
-      employee = new Employee({ name, employeeNumber, designation, department, employmentType, category, dob, workLocation, age, height, weight, pulse, bp, sugar, issue, tabletsGiven, quantity, operatorId: req.operator.operatorId });
+      employee = await Employee.create({ name, employeeNumber, designation, department, employmentType, category, dob, workLocation, age, height, weight, pulse, bp, sugar, issue, tabletsGiven, quantity, operatorId: req.operator.operatorId });
       isNew = true;
     } else {
       employee.name = name;
@@ -323,7 +423,7 @@ app.post('/api/employees', authMiddleware, async (req, res) => {
       if (category) employee.category = category;
       if (dob) employee.dob = dob;
       employee.workLocation = workLocation;
-      employee.age = age;
+      if (age > 0) employee.age = age;
       employee.height = height || employee.height;
       employee.weight = weight || employee.weight;
       employee.pulse = pulse || employee.pulse;
@@ -333,20 +433,20 @@ app.post('/api/employees', authMiddleware, async (req, res) => {
       employee.tabletsGiven = tabletsGiven || employee.tabletsGiven;
       employee.quantity = quantity || employee.quantity;
       employee.operatorId = req.operator.operatorId;
+      await employee.save();
     }
-    await employee.save();
 
     // Since it's an illness visit, save the Medicine/Visit record
     if (issue || visitCategory) {
-      await new Medicine({ employeeId: employee._id, issue: issue || 'General Visit', tabletsGiven, quantity, temperature, firstAid, visitCategory, operatorId: req.operator.operatorId, issuedDate: new Date() }).save();
+      await Medicine.create({ employeeId: employee.id, issue: issue || 'General Visit', tabletsGiven, quantity, temperature, firstAid, visitCategory, operatorId: req.operator.operatorId, issuedDate: new Date() });
     }
 
     if (addReport) {
       const rDate = reportDate ? new Date(reportDate) : new Date();
-      const count = await TestReport.countDocuments({ employeeId: employee._id });
+      const count = await TestReport.count({ where: { employeeId: employee.id } });
       const reportNumber = `report_${count + 1}_${rDate.toISOString().split('T')[0]}`;
-      const testReport = new TestReport({
-        employeeId: employee._id, reportNumber, reportDate: rDate, operatorId: req.operator.operatorId,
+      await TestReport.create({
+        employeeId: employee.id, reportNumber, reportDate: rDate, operatorId: req.operator.operatorId,
         htn: reportData.htn || '', dm: reportData.dm || '', rbs: reportData.rbs || '',
         serumCreatinine: reportData.serumCreatinine || '', serumUrea: reportData.serumUrea || '',
         serumCholinesterase: reportData.serumCholinesterase || '', serumCholesterol: reportData.serumCholesterol || '',
@@ -370,11 +470,10 @@ app.post('/api/employees', authMiddleware, async (req, res) => {
         rightEye: reportData.rightEye || '', leftEye: reportData.leftEye || '',
         remark: remark || '', attendedBy: attendedBy || ''
       });
-      await testReport.save();
-      await new AuditLog({ operatorId: req.operator.operatorId, action: `Added test report ${reportNumber} for employee ${employeeNumber}.` }).save();
+      await AuditLog.create({ id: crypto.randomUUID().replace('-','').replace('-','').replace('-','').replace('-','').substring(0, 24), operatorId: req.operator.operatorId, action: `Added test report ${reportNumber} for employee ${employeeNumber}.` });
     }
 
-    await new AuditLog({ operatorId: req.operator.operatorId, action: `${isNew ? 'Created' : 'Updated'} employee ${employeeNumber} (${name}).` }).save();
+    await AuditLog.create({ id: crypto.randomUUID().replace('-','').replace('-','').replace('-','').replace('-','').substring(0, 24), operatorId: req.operator.operatorId, action: `${isNew ? 'Created' : 'Updated'} employee ${employeeNumber} (${name}).` });
     res.json({ success: true, employee, isNew });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -383,14 +482,14 @@ app.post('/api/employees', authMiddleware, async (req, res) => {
 app.get('/api/employees/filter-vitals', authMiddleware, async (req, res) => {
   try {
     const { bpMin, bpMax, sugarMin, sugarMax, pulseMin, pulseMax } = req.query;
-    let employees = await Employee.find();
+    let employees = await Employee.findAll();
     
     employees = employees.filter(emp => {
       // Pulse filter
       if (pulseMin && emp.pulse < Number(pulseMin)) return false;
       if (pulseMax && emp.pulse > Number(pulseMax)) return false;
       
-      // Sugar filter (assuming stored as string but representing a number)
+      // Sugar filter
       if (sugarMin || sugarMax) {
         if (!emp.sugar) return false;
         const sugarVal = Number(emp.sugar);
@@ -422,12 +521,16 @@ app.get('/api/employees/search', authMiddleware, async (req, res) => {
   try {
     const { q } = req.query;
     if (!q) return res.json([]);
-    const queryRegex = { $regex: q, $options: 'i' };
-    const employees = await Employee.find({
-      $or: [
-        { employeeNumber: queryRegex }, { name: queryRegex },
-        { designation: queryRegex }, { workLocation: queryRegex }
-      ]
+    const queryStr = `%${q}%`;
+    const employees = await Employee.findAll({
+      where: {
+        [Op.or]: [
+          { employeeNumber: { [Op.like]: queryStr } },
+          { name: { [Op.like]: queryStr } },
+          { designation: { [Op.like]: queryStr } },
+          { workLocation: { [Op.like]: queryStr } }
+        ]
+      }
     });
     res.json(employees);
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -437,12 +540,12 @@ app.get('/api/employees/search', authMiddleware, async (req, res) => {
 app.get('/api/employees/:employeeNumber/reports', authMiddleware, async (req, res) => {
   try {
     const { employeeNumber } = req.params;
-    const employee = await Employee.findOne({ employeeNumber });
+    const employee = await Employee.findOne({ where: { employeeNumber } });
     if (!employee) return res.status(404).json({ error: 'Employee not found.' });
-    const reports = await TestReport.find({ employeeId: employee._id }).sort({ reportDate: -1 });
-    const medicines = await Medicine.find({ employeeId: employee._id }).sort({ issuedDate: -1 });
-    const uploads = await UploadedFile.find({ employeeId: employee._id }).sort({ uploadedAt: -1 });
-    const suggestions = await HospitalSuggestion.find({ employeeId: employee._id }).sort({ suggestedAt: -1 });
+    const reports = await TestReport.findAll({ where: { employeeId: employee.id }, order: [['reportDate', 'DESC']] });
+    const medicines = await Medicine.findAll({ where: { employeeId: employee.id }, order: [['issuedDate', 'DESC']] });
+    const uploads = await UploadedFile.findAll({ where: { employeeId: employee.id }, order: [['uploadedAt', 'DESC']] });
+    const suggestions = await HospitalSuggestion.findAll({ where: { employeeId: employee.id }, order: [['suggestedAt', 'DESC']] });
     res.json({ employee, reports, medicines, uploads, suggestions });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -452,14 +555,13 @@ app.post('/api/reports', authMiddleware, async (req, res) => {
   try {
     const { employeeNumber, reportDate, ...reportData } = req.body;
     if (!employeeNumber) return res.status(400).json({ error: 'Employee Number is required.' });
-    const employee = await Employee.findOne({ employeeNumber });
+    const employee = await Employee.findOne({ where: { employeeNumber } });
     if (!employee) return res.status(404).json({ error: 'Employee not found. Please register employee general details first.' });
     const rDate = reportDate ? new Date(reportDate) : new Date();
-    const count = await TestReport.countDocuments({ employeeId: employee._id });
+    const count = await TestReport.count({ where: { employeeId: employee.id } });
     const reportNumber = `report_${count + 1}_${rDate.toISOString().split('T')[0]}`;
-    const testReport = new TestReport({ employeeId: employee._id, reportNumber, reportDate: rDate, operatorId: req.operator.operatorId, ...reportData });
-    await testReport.save();
-    await new AuditLog({ operatorId: req.operator.operatorId, action: `Added test report ${reportNumber} for employee ${employeeNumber}.` }).save();
+    const testReport = await TestReport.create({ employeeId: employee.id, reportNumber, reportDate: rDate, operatorId: req.operator.operatorId, ...reportData });
+    await AuditLog.create({ id: crypto.randomUUID().replace('-','').replace('-','').replace('-','').replace('-','').substring(0, 24), operatorId: req.operator.operatorId, action: `Added test report ${reportNumber} for employee ${employeeNumber}.` });
     res.status(201).json({ success: true, report: testReport });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -467,31 +569,35 @@ app.post('/api/reports', authMiddleware, async (req, res) => {
 // --- Delete Report ---
 app.delete('/api/reports/:id', authMiddleware, async (req, res) => {
   try {
-    const report = await TestReport.findByIdAndDelete(req.params.id);
+    const report = await TestReport.findByPk(req.params.id);
     if (!report) return res.status(404).json({ error: 'Report not found' });
-    await new AuditLog({ operatorId: req.operator.operatorId, action: `Deleted test report ${report.reportNumber}.` }).save();
+    await report.destroy();
+    await AuditLog.create({ id: crypto.randomUUID().replace('-','').replace('-','').replace('-','').replace('-','').substring(0, 24), operatorId: req.operator.operatorId, action: `Deleted test report ${report.reportNumber}.` });
     res.json({ success: true });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// --- Save Hospital Suggestion ---
+// --- Save Hospital Suggestion / Referral ---
 app.post('/api/hospital-suggestions', authMiddleware, async (req, res) => {
   try {
-    const { employeeNumber, hospitalName, reason, arogyasri } = req.body;
-    if (!employeeNumber || !hospitalName || !reason) {
+    const { employeeNumber, patientName, age, relation, natureOfComplaint, hospitalName, remarks, referralBy } = req.body;
+    if (!employeeNumber || !hospitalName || !patientName || !natureOfComplaint || !referralBy) {
       return res.status(400).json({ error: 'Missing required fields.' });
     }
-    const employee = await Employee.findOne({ employeeNumber });
+    const employee = await Employee.findOne({ where: { employeeNumber } });
     if (!employee) return res.status(404).json({ error: 'Employee not found.' });
 
-    const suggestion = new HospitalSuggestion({
-      employeeId: employee._id,
+    await HospitalSuggestion.create({
+      employeeId: employee.id,
+      patientName,
+      age: Number(age) || 0,
+      relation,
+      natureOfComplaint,
       hospitalName,
-      reason,
-      arogyasri: arogyasri === true || arogyasri === 'true',
+      remarks,
+      referralBy,
       operatorId: req.operator.operatorId
     });
-    await suggestion.save();
     res.json({ success: true, message: 'Suggestion saved successfully.' });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -500,9 +606,16 @@ app.post('/api/hospital-suggestions', authMiddleware, async (req, res) => {
 
 app.get('/api/hospital-suggestions/all', authMiddleware, async (req, res) => {
   try {
-    const suggestions = await HospitalSuggestion.find()
-      .populate('employeeId', 'employeeNumber name designation workLocation age bp')
-      .sort({ suggestedAt: -1 });
+    const suggestionsRaw = await HospitalSuggestion.findAll({
+      include: [{ model: Employee, attributes: ['employeeNumber', 'name', 'designation', 'workLocation', 'age', 'bp'] }],
+      order: [['suggestedAt', 'DESC']]
+    });
+    const suggestions = suggestionsRaw.map(s => {
+      const json = s.toJSON();
+      json.employeeId = json.Employee;
+      delete json.Employee;
+      return json;
+    });
     res.json(suggestions);
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -510,11 +623,11 @@ app.get('/api/hospital-suggestions/all', authMiddleware, async (req, res) => {
 // --- Get Open Hospital Suggestion ---
 app.get('/api/hospital-suggestions/open/:empNumber', authMiddleware, async (req, res) => {
   try {
-    const employee = await Employee.findOne({ employeeNumber: req.params.empNumber });
+    const employee = await Employee.findOne({ where: { employeeNumber: req.params.empNumber } });
     if (!employee) return res.status(404).json({ error: 'Employee not found.' });
     
     // Find the most recent open case
-    const suggestion = await HospitalSuggestion.findOne({ employeeId: employee._id, status: 'Open' }).sort({ suggestedAt: -1 });
+    const suggestion = await HospitalSuggestion.findOne({ where: { employeeId: employee.id, status: 'Open' }, order: [['suggestedAt', 'DESC']] });
     if (!suggestion) return res.json({ success: true, suggestion: null });
     
     res.json({ success: true, suggestion });
@@ -526,7 +639,7 @@ app.post('/api/upload', authMiddleware, upload.single('file'), async (req, res) 
   try {
     const { employeeNumber, reportId, reportType, hospitalName, suggestionId, amount, closeCase } = req.body;
     if (!req.file) return res.status(400).json({ error: 'No file uploaded.' });
-    const employee = await Employee.findOne({ employeeNumber });
+    const employee = await Employee.findOne({ where: { employeeNumber } });
     if (!employee) return res.status(404).json({ error: 'Employee not found.' });
     const relativePath = `/uploads/${req.file.filename}`;
     
@@ -534,9 +647,9 @@ app.post('/api/upload', authMiddleware, upload.single('file'), async (req, res) 
     const ext = require('path').extname(req.file.originalname) || '.pdf';
     const customFileName = `${employeeNumber}_${dateStr}${ext}`;
     
-    const uploadedFile = new UploadedFile({ 
-      employeeId: employee._id, 
-      reportId: reportId ? new mongoose.Types.ObjectId(reportId) : undefined, 
+    const uploadedFile = await UploadedFile.create({ 
+      employeeId: employee.id, 
+      reportId: reportId ? reportId : null, 
       fileName: customFileName, 
       filePath: relativePath,
       reportType: reportType || 'General',
@@ -544,18 +657,21 @@ app.post('/api/upload', authMiddleware, upload.single('file'), async (req, res) 
       operatorId: req.operator.operatorId
     });
     
-    await uploadedFile.save();
-    
     // If it's a Hospital Report and we have a suggestion ID, update the suggestion
     if (reportType === 'Hospital' && suggestionId) {
       const updateData = {};
       if (amount) updateData.amount = Number(amount);
       if (closeCase === 'true' || closeCase === true) updateData.status = 'Closed';
-      await HospitalSuggestion.findByIdAndUpdate(suggestionId, updateData);
+      await HospitalSuggestion.update(updateData, { where: { id: suggestionId } });
     }
     
     if (reportId) {
-      await TestReport.findByIdAndUpdate(reportId, { $push: { uploadedFiles: relativePath } });
+      const rep = await TestReport.findByPk(reportId);
+      if (rep) {
+        const arr = rep.uploadedFiles || [];
+        arr.push(relativePath);
+        await rep.update({ uploadedFiles: arr });
+      }
     }
     res.json({ success: true, file: uploadedFile });
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -613,13 +729,44 @@ app.post('/api/import', authMiddleware, async (req, res) => {
         const department = cleanRow['department'] || '';
         const employmentType = cleanRow['regular / contract'] || 'Regular';
         const category = cleanRow['category'] || '';
-        const dob = cleanRow['date of birth'] || '';
+        let dob = cleanRow['date of birth'] || cleanRow['dob'] || cleanRow['birth date'] || cleanRow['dateofbirth'] || '';
+        if (typeof dob === 'number' || (typeof dob === 'string' && /^\\d{5}$/.test(dob))) {
+          const serial = Number(dob);
+          if (serial > 10000 && serial < 99999) {
+             const d = new Date(Math.round((serial - 25569) * 86400 * 1000));
+             dob = d.toISOString().split('T')[0];
+          }
+        } else if (typeof dob === 'string' && dob.includes('T')) {
+          dob = dob.split('T')[0];
+        }
         const doj = cleanRow['date of joining'] || '';
         const village = cleanRow['village'] || '';
         const presentAddress = cleanRow['present address'] || '';
         const workLocation = cleanRow['work location / area'] || cleanRow['work location'] || cleanRow['working area'] || cleanRow['worklocation'] || 'Industrial Site';
-        const ageStr = String(cleanRow['age'] || '30').replace(/\D/g, '');
-        const age = Number(ageStr) || 30;
+        
+        let age = 0;
+        if (dob) {
+          let dobDate = new Date(dob);
+          if (isNaN(dobDate.getTime())) {
+            const parts = String(dob).split(/[-./]/);
+            if (parts.length === 3) {
+              let year = parseInt(parts[2]);
+              if (year < 100) year += 1900;
+              dobDate = new Date(year, parseInt(parts[1]) - 1, parseInt(parts[0]));
+            }
+          }
+          if (!isNaN(dobDate.getTime())) {
+            const today = new Date();
+            age = today.getFullYear() - dobDate.getFullYear();
+            const m = today.getMonth() - dobDate.getMonth();
+            if (m < 0 || (m === 0 && today.getDate() < dobDate.getDate())) age--;
+          }
+        }
+        if (age <= 0) {
+          const ageStr = String(cleanRow['age'] || '0').replace(/\\D/g, '');
+          age = Number(ageStr) || 0;
+        }
+
         const height = Number(cleanRow['height (cm)'] || cleanRow['height']) || 165;
         const weight = Number(cleanRow['weight (kg)'] || cleanRow['weight']) || 60;
         const pulse = Number(cleanRow['pulse (bpm)'] || cleanRow['pulse']) || 72;
@@ -641,18 +788,17 @@ app.post('/api/import', authMiddleware, async (req, res) => {
           if (k.includes('referred to hospital')) firstAid = cleanRow[k];
         }
 
-        let employee = await Employee.findOne({ employeeNumber: String(employeeNumber) });
+        let employee = await Employee.findOne({ where: { employeeNumber: String(employeeNumber) } });
       let isNew = false;
 
       try {
         if (!employee) {
-          employee = new Employee({ name, employeeNumber, designation, department, employmentType, category, dob, doj, village, presentAddress, workLocation, age, height, weight, pulse, bp, issue, tabletsGiven, quantity });
+          employee = await Employee.create({ name, employeeNumber, designation, department, employmentType, category, dob, doj, village, presentAddress, workLocation, age, height, weight, pulse, bp, issue, tabletsGiven, quantity });
           isNew = true;
         } else {
           // Only update basic details if it's the latest info (we'll just overwrite for simplicity on import)
-          Object.assign(employee, { name: name !== 'Unknown' ? name : employee.name, designation, department, employmentType, category, dob, doj, village, presentAddress, workLocation, age, height, weight, pulse, bp, issue, tabletsGiven, quantity });
+          await employee.update({ name: name !== 'Unknown' ? name : employee.name, designation, department, employmentType, category, dob, doj, village, presentAddress, workLocation, age, height, weight, pulse, bp, issue, tabletsGiven, quantity });
         }
-        await employee.save();
         
         // Ensure we only count employee creation/updates once per batch even if they have multiple rows
         if (!batchEmpIds.has(employeeNumber)) {
@@ -662,8 +808,8 @@ app.post('/api/import', authMiddleware, async (req, res) => {
 
         // Save historical health issue/medicine visit
         if (issue || (tabletsGiven && quantity > 0) || visitCategory || firstAid) {
-          await new Medicine({ 
-            employeeId: employee._id, 
+          await Medicine.create({ 
+            employeeId: employee.id, 
             issue: issue || 'General Visit', 
             tabletsGiven, 
             quantity, 
@@ -671,19 +817,19 @@ app.post('/api/import', authMiddleware, async (req, res) => {
             firstAid,
             issuedDate: recordDate,
             operatorId: req.operator.operatorId 
-          }).save();
+          });
         }
 
         // Save historical test report if parameters exist
         const hasReport = row.HTN !== undefined || row.DM !== undefined || row.Rbs !== undefined || row.RBS !== undefined;
         if (hasReport) {
-          const count = await TestReport.countDocuments({ employeeId: employee._id });
+          const count = await TestReport.count({ where: { employeeId: employee.id } });
           const reportNumber = `report_${count + 1}_${recordDate.toISOString().split('T')[0]}`;
-          await new TestReport({
-            employeeId: employee._id, reportNumber, reportDate: recordDate,
+          await TestReport.create({
+            employeeId: employee.id, reportNumber, reportDate: recordDate,
             htn: String(row.HTN || ''), dm: String(row.DM || ''), rbs: String(row.Rbs || row.RBS || ''),
             serumCreatinine: String(row['Seum creatinine'] || ''), serumUrea: String(row['serum urea'] || '')
-          }).save();
+          });
           reportsCreatedCount++;
         }
       } catch (err) {
@@ -692,7 +838,7 @@ app.post('/api/import', authMiddleware, async (req, res) => {
       }
     }
 
-    await new AuditLog({ operatorId: req.operator.operatorId, action: `Bulk import: Created ${createdCount}, updated ${updatedCount}, skipped ${skippedCount}.` }).save();
+    await AuditLog.create({ id: crypto.randomUUID().replace('-','').replace('-','').replace('-','').replace('-','').substring(0, 24), operatorId: req.operator.operatorId, action: `Bulk import: Created ${createdCount}, updated ${updatedCount}, skipped ${skippedCount}.` });
     res.json({ success: true, summary: { totalProcessed: rows.length, created: createdCount, updated: updatedCount, skipped: skippedCount, reportsCreated: reportsCreatedCount, errors } });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -701,9 +847,9 @@ app.post('/api/import', authMiddleware, async (req, res) => {
 app.get('/api/backup', authMiddleware, async (req, res) => {
   try {
     const backupData = {
-      operators: await Operator.find(), employees: await Employee.find(),
-      testReports: await TestReport.find(), medicines: await Medicine.find(),
-      uploadedFiles: await UploadedFile.find(), auditLogs: await AuditLog.find(),
+      operators: await Operator.findAll(), employees: await Employee.findAll(),
+      testReports: await TestReport.findAll(), medicines: await Medicine.findAll(),
+      uploadedFiles: await UploadedFile.findAll(), auditLogs: await AuditLog.findAll(),
       backupTimestamp: new Date()
     };
     res.setHeader('Content-Type', 'application/json');
@@ -718,10 +864,21 @@ app.post('/api/restore', authMiddleware, async (req, res) => {
     const backupData = req.body;
     if (!backupData || !backupData.employees)
       return res.status(400).json({ error: 'Invalid backup file structure.' });
-    if (backupData.employees.length > 0) { await Employee.deleteMany({}); await Employee.insertMany(backupData.employees); }
-    if (backupData.testReports && backupData.testReports.length > 0) { await TestReport.deleteMany({}); await TestReport.insertMany(backupData.testReports); }
-    if (backupData.medicines && backupData.medicines.length > 0) { await Medicine.deleteMany({}); await Medicine.insertMany(backupData.medicines); }
-    await new AuditLog({ operatorId: req.operator.operatorId, action: 'Restored database from backup.' }).save();
+    
+    if (backupData.employees.length > 0) { 
+      await Employee.destroy({ truncate: true }); 
+      await Employee.bulkCreate(backupData.employees); 
+    }
+    if (backupData.testReports && backupData.testReports.length > 0) { 
+      await TestReport.destroy({ truncate: true }); 
+      await TestReport.bulkCreate(backupData.testReports); 
+    }
+    if (backupData.medicines && backupData.medicines.length > 0) { 
+      await Medicine.destroy({ truncate: true }); 
+      await Medicine.bulkCreate(backupData.medicines); 
+    }
+    
+    await AuditLog.create({ id: crypto.randomUUID().replace('-','').replace('-','').replace('-','').replace('-','').substring(0, 24), operatorId: req.operator.operatorId, action: 'Restored database from backup.' });
     res.json({ success: true, message: 'Database restored successfully.' });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -736,6 +893,31 @@ app.get(/^(.*)$/, (req, res) => {
 });
 
 // ==========================================
+// DANGER ZONE ENDPOINTS
+// ==========================================
+app.delete('/api/danger/employees', authMiddleware, async (req, res) => {
+  try {
+    await Employee.destroy({ truncate: true });
+    res.json({ message: 'Employee data deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting employee data:', error);
+    res.status(500).json({ error: 'Failed to delete employee data' });
+  }
+});
+
+app.delete('/api/danger/patients', authMiddleware, async (req, res) => {
+  try {
+    await Medicine.destroy({ truncate: true });
+    await TestReport.destroy({ truncate: true });
+    await HospitalSuggestion.destroy({ truncate: true });
+    res.json({ message: 'Patient data deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting patient data:', error);
+    res.status(500).json({ error: 'Failed to delete patient data' });
+  }
+});
+
+// ==========================================
 // START SERVERS
 // ==========================================
 (async () => {
@@ -743,8 +925,7 @@ app.get(/^(.*)$/, (req, res) => {
   const appPort = await findFreePort(PORT_APP);
 
   regApp.listen(regPort, () => {
-    console.log(`[OHC Service] Operator Registration Portal: http://localhost:${regPort}`);
-    if (regPort !== PORT_REG) console.log(`  (Note: default port ${PORT_REG} was busy, using ${regPort})`);
+    console.log(`[OHC Service] Admin Portal (Port 1290): http://localhost:${regPort}`);
   });
 
   app.listen(appPort, () => {
@@ -752,3 +933,101 @@ app.get(/^(.*)$/, (req, res) => {
     if (appPort !== PORT_APP) console.log(`  (Note: default port ${PORT_APP} was busy, using ${appPort})`);
   });
 })();
+
+const csv = require('csv-parser');
+app.post('/api/admin/bulk-import', authMiddleware, upload.single('file'), async (req, res) => {
+  if (!req.file) return res.status(400).json({ message: 'No file uploaded' });
+  const results = [];
+  let newEmployees = 0;
+  let newMedicines = 0;
+  try {
+    await new Promise((resolve, reject) => {
+      fs.createReadStream(req.file.path)
+        .pipe(csv())
+        .on('data', (data) => results.push(data))
+        .on('end', () => resolve())
+        .on('error', (err) => reject(err));
+    });
+    for (const row of results) {
+      const cleanRow = {};
+      for (let key in row) cleanRow[key.trim()] = row[key] ? row[key].trim() : '';
+      const empNo = cleanRow['Emp No'] || cleanRow['Emp No.'] || cleanRow['Employee Number'];
+      const empName = cleanRow['Name of the Patient'] || cleanRow['Name'];
+      if (!empNo || !empName) continue;
+      let employee = await Employee.findOne({ where: { employeeNumber: empNo } });
+      if (!employee) {
+        employee = await Employee.create({
+          id: crypto.randomUUID().replace(/-/g, '').substring(0, 24),
+          employeeNumber: empNo,
+          name: empName,
+          designation: cleanRow['Designation'] || 'Unknown',
+          department: cleanRow['Department'] || '',
+          employmentType: cleanRow['Regular / Contract'] || 'Regular',
+          category: cleanRow['Category'] || '',
+          workLocation: cleanRow['Worklocation'] || cleanRow['Work Location'] || 'Unknown',
+          height: 0, weight: 0, pulse: 0, bp: '120/80'
+        });
+        newEmployees++;
+      }
+      let rawDate = cleanRow['Date'];
+      let parsedDate = new Date();
+      if (rawDate && typeof rawDate === 'string') {
+        rawDate = rawDate.replace(/2020(\d)/, '202$1');
+        if (rawDate !== 'Invalid date' && rawDate.toLowerCase() !== 'invalid date') {
+          let d = new Date(rawDate);
+          if (!isNaN(d.getTime())) parsedDate = d;
+        }
+      }
+      await Medicine.create({
+        id: crypto.randomUUID().replace(/-/g, '').substring(0, 24),
+        employeeId: employee.id,
+        issue: cleanRow['complaint'] || cleanRow['Complaint'] || 'General Visit',
+        tabletsGiven: cleanRow['Treatment Given'] || '',
+        visitCategory: cleanRow['Category (First Aid / General)'] || 'General',
+        firstAid: cleanRow['First Aid Done / Referred to Hospital'] || '',
+        issuedDate: parsedDate
+      });
+      newMedicines++;
+    }
+    fs.unlinkSync(req.file.path);
+    res.json({ message: 'Import successful', newEmployees, newMedicines });
+  } catch (error) {
+    if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+    console.error(error);
+    res.status(500).json({ message: 'Import failed: ' + error.message });
+  }
+});
+
+app.post('/api/save-employees', authMiddleware, async (req, res) => {
+  try {
+    const employees = req.body;
+    if (!Array.isArray(employees)) return res.status(400).json({ error: 'Invalid data format' });
+    for (const emp of employees) {
+      let employee = await Employee.findOne({ where: { employeeNumber: emp.empId } });
+      if (!employee) {
+        await Employee.create({
+          id: crypto.randomUUID().replace(/-/g, '').substring(0, 24),
+          employeeNumber: emp.empId,
+          name: emp.name,
+          designation: 'Unknown',
+          department: emp.department || '',
+          workLocation: emp.workingArea || '',
+          dob: emp.dob || '',
+          age: emp.age || 0,
+          height: 0, weight: 0, pulse: 0, bp: '120/80'
+        });
+      } else {
+        employee.name = emp.name;
+        employee.department = emp.department;
+        employee.workLocation = emp.workingArea;
+        if (emp.dob) employee.dob = emp.dob;
+        if (emp.age) employee.age = emp.age;
+        await employee.save();
+      }
+    }
+    res.json({ success: true, message: 'Synced' });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message });
+  }
+});

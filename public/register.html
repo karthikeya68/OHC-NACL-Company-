@@ -19,37 +19,48 @@
   <div class="auth-wrapper">
     <div style="display: flex; flex-direction: column; gap: 1.5rem; width: 100%; max-width: 480px;">
       
-      <div class="auth-card glass-panel">
+      <!-- Admin Login View -->
+      <div id="admin-login-view" class="auth-card glass-panel">
+        <div class="logo" style="justify-content: center; margin-bottom: 0.5rem;">
+          <i class="fa-solid fa-lock" style="color: var(--danger);"></i>
+          <span>Admin Portal</span>
+        </div>
+        <h2 style="text-align: center; margin-bottom: 0.25rem;">Authorized Access Only</h2>
+        <p style="text-align: center; color: var(--text-muted); margin-bottom: 1.5rem;">Please log in as an administrator to register new operators.</p>
+        
+        <form id="admin-login-form" style="display: flex; flex-direction: column; gap: 1rem;">
+          <div class="form-group">
+            <label for="admin-user">Username</label>
+            <input type="text" id="admin-user" class="input-ctrl" placeholder="Admin Username" required>
+          </div>
+          <div class="form-group">
+            <label for="admin-pwd">Password</label>
+            <input type="password" id="admin-pwd" class="input-ctrl" placeholder="••••••••" required>
+          </div>
+          <button type="submit" class="btn btn-primary" style="margin-top: 0.5rem;">
+            <i class="fa-solid fa-unlock"></i> Unlock Registration Portal
+          </button>
+        </form>
+      </div>
+
+      <!-- Registration View (Hidden by Default) -->
+      <div id="registration-view" class="auth-card glass-panel" style="display: none;">
         <div class="logo" style="justify-content: center; margin-bottom: 0.5rem;">
           <i class="fa-solid fa-heart-pulse" style="color: var(--secondary);"></i>
           <span>OHC Management</span>
         </div>
         <h2 style="text-align: center; margin-bottom: 0.25rem;">Operator Registration</h2>
-        <p style="text-align: center; color: var(--text-muted); margin-bottom: 1.5rem;">Create a new Medical Operator account to manage health records.</p>
+        <p style="text-align: center; color: var(--text-muted); margin-bottom: 1.5rem;">Create a new Medical Operator account.</p>
         
-        <form id="register-form" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem 1rem;">
-          <div class="form-group" style="grid-column: span 2;">
-            <label for="reg-name">Full Name</label>
-            <input type="text" id="reg-name" class="input-ctrl" placeholder="e.g. Ravi Kumar" required>
+        <form id="register-form" style="display: grid; grid-template-columns: 1fr; gap: 0.75rem 1rem;">
+          
+          <div class="form-group">
+            <label for="reg-empid">Employee ID (Username)</label>
+            <input type="text" id="reg-empid" class="input-ctrl" placeholder="e.g. 90833" required>
           </div>
           
           <div class="form-group">
-            <label for="reg-empid">Employee ID</label>
-            <input type="text" id="reg-empid" class="input-ctrl" placeholder="e.g. EMP001" required>
-          </div>
-
-          <div class="form-group">
-            <label for="reg-mobile">Mobile Number</label>
-            <input type="tel" id="reg-mobile" class="input-ctrl" placeholder="e.g. 9876543210" required>
-          </div>
-
-          <div class="form-group" style="grid-column: span 2;">
-            <label for="reg-email">Email Address</label>
-            <input type="email" id="reg-email" class="input-ctrl" placeholder="e.g. ravi.kumar@company.com" required>
-          </div>
-          
-          <div class="form-group">
-            <label for="reg-pwd">Password</label>
+            <label for="reg-pwd">Assign Password</label>
             <input type="password" id="reg-pwd" class="input-ctrl" placeholder="••••••••" required>
           </div>
 

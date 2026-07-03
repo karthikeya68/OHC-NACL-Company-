@@ -1,177 +1,176 @@
-const mongoose = require('mongoose');
+const { Sequelize, DataTypes } = require('sequelize');
+const path = require('path');
+
+// Initialize Sequelize (MySQL)
+const sequelize = new Sequelize('caretaker', 'root', 'K@rthik06eya', {
+  host: 'localhost',
+  dialect: 'mysql',
+  logging: false, // disable logging queries to console
+});
 
 // 1. Operator Schema
-const OperatorSchema = new mongoose.Schema({
-  fullName: { type: String, required: true },
-  employeeId: { type: String, required: true, unique: true, index: true },
-  email: { type: String, required: true, unique: true, index: true },
-  mobile: { type: String, required: true },
-  passwordHash: { type: String, required: true },
-  createdAt: { type: Date, default: Date.now }
-});
+const Operator = sequelize.define('Operator', {
+  id: { type: DataTypes.STRING, primaryKey: true },
+  fullName: { type: DataTypes.STRING, allowNull: false },
+  employeeId: { type: DataTypes.STRING, allowNull: false, unique: true },
+  email: { type: DataTypes.STRING, allowNull: false, unique: true },
+  mobile: { type: DataTypes.STRING, allowNull: false },
+  passwordHash: { type: DataTypes.STRING, allowNull: false }
+}, { timestamps: true });
 
 // 2. Employee Schema
-const EmployeeSchema = new mongoose.Schema({
-  employeeNumber: { type: String, required: true, unique: true, index: true },
-  name: { type: String, required: true, index: true },
-  designation: { type: String, required: true },
-  department: { type: String, default: '' },
-  employmentType: { type: String, default: 'Regular' }, // Regular / Contract
-  category: { type: String, default: '' },
-  dob: { type: String, default: '' },
-  doj: { type: String, default: '' },
-  village: { type: String, default: '' },
-  presentAddress: { type: String, default: '' },
-  workLocation: { type: String, required: true },
-  age: { type: Number, required: true },
-  height: { type: Number, required: true },
-  weight: { type: Number, required: true },
-  pulse: { type: Number, required: true },
-  bp: { type: String, required: true },
-  sugar: { type: String, default: '' },
-  issue: { type: String, default: '' },
-  tabletsGiven: { type: String, default: '' },
-  quantity: { type: Number, default: 0 },
-  operatorId: { type: String, default: '' }
-}, {
-  timestamps: true
-});
+const Employee = sequelize.define('Employee', {
+  id: { type: DataTypes.STRING, primaryKey: true },
+  employeeNumber: { type: DataTypes.STRING, allowNull: false, unique: true },
+  name: { type: DataTypes.STRING, allowNull: false },
+  designation: { type: DataTypes.STRING, allowNull: false },
+  department: { type: DataTypes.STRING, defaultValue: '' },
+  employmentType: { type: DataTypes.STRING, defaultValue: 'Regular' },
+  category: { type: DataTypes.STRING, defaultValue: '' },
+  dob: { type: DataTypes.STRING, defaultValue: '' },
+  doj: { type: DataTypes.STRING, defaultValue: '' },
+  village: { type: DataTypes.STRING, defaultValue: '' },
+  presentAddress: { type: DataTypes.STRING, defaultValue: '' },
+  workLocation: { type: DataTypes.STRING, allowNull: false },
+  age: { type: DataTypes.INTEGER, defaultValue: 0 },
+  height: { type: DataTypes.FLOAT, allowNull: false },
+  weight: { type: DataTypes.FLOAT, allowNull: false },
+  pulse: { type: DataTypes.FLOAT, allowNull: false },
+  bp: { type: DataTypes.STRING, allowNull: false },
+  sugar: { type: DataTypes.STRING, defaultValue: '' },
+  issue: { type: DataTypes.STRING, defaultValue: '' },
+  tabletsGiven: { type: DataTypes.STRING, defaultValue: '' },
+  quantity: { type: DataTypes.INTEGER, defaultValue: 0 },
+  operatorId: { type: DataTypes.STRING, defaultValue: '' }
+}, { timestamps: true });
 
 // 3. Test Report Schema
-const TestReportSchema = new mongoose.Schema({
-  employeeId: { type: mongoose.Schema.Types.ObjectId, ref: 'Employee', required: true, index: true },
-  reportNumber: { type: String, required: true },
-  reportDate: { type: Date, required: true, index: true },
-
-  // Past History
-  htn: { type: String, default: '' },
-  dm: { type: String, default: '' },
-  
-  // General Exam
-  rbs: { type: String, default: '' },
-
-  // Renal
-  serumCreatinine: { type: String, default: '' },
-  serumUrea: { type: String, default: '' },
-
-  // Cholinesterase
-  serumCholinesterase: { type: String, default: '' },
-
-  // Lipid Profile
-  serumCholesterol: { type: String, default: '' },
-  serumTriglycerides: { type: String, default: '' },
-  hdl: { type: String, default: '' },
-  ldl: { type: String, default: '' },
-  vldl: { type: String, default: '' },
-
-  // Complete Blood Picture
-  totalLeucocytes: { type: String, default: '' },
-  erythrocyteCount: { type: String, default: '' },
-  neutrophils: { type: String, default: '' },
-  lymphocytes: { type: String, default: '' },
-  eosinophils: { type: String, default: '' },
-  monocytes: { type: String, default: '' },
-  basophils: { type: String, default: '' },
-  esr: { type: String, default: '' },
-  hb: { type: String, default: '' },
-  plateletCount: { type: String, default: '' },
-  packedCellVolume: { type: String, default: '' },
-  mcv: { type: String, default: '' },
-  mch: { type: String, default: '' },
-  mchc: { type: String, default: '' },
-  rcdw: { type: String, default: '' },
-  rbcSmear: { type: String, default: '' },
-  wbcSmear: { type: String, default: '' },
-  plateletSmear: { type: String, default: '' },
-  parasites: { type: String, default: '' },
-
-  // Complete Urine Examination
-  specificGravity: { type: String, default: '' },
-  urinePh: { type: String, default: '' },
-  urineAcetone: { type: String, default: '' },
-  urineNitrites: { type: String, default: '' },
-  ubs: { type: String, default: '' },
-  ubp: { type: String, default: '' },
-  urobilinogen: { type: String, default: '' },
-  urineLeucocyte: { type: String, default: '' },
-  urineAlbumin: { type: String, default: '' },
-  urineSugar: { type: String, default: '' },
-  uml: { type: String, default: '' },
-  rbc: { type: String, default: '' },
-  ec: { type: String, default: '' },
-  casts: { type: String, default: '' },
-  crystals: { type: String, default: '' },
-
-  // Radiograph
-  xrayReport: { type: String, default: '' },
-
-  // Audiometry
-  rightEar: { type: String, default: '' },
-  leftEar: { type: String, default: '' },
-
-  // Eye Examination
-  rightEye: { type: String, default: '' },
-  leftEye: { type: String, default: '' },
-
-  uploadedFiles: [{ type: String }],
-  operatorId: { type: String, default: '' },
-  createdAt: { type: Date, default: Date.now }
-});
+const TestReport = sequelize.define('TestReport', {
+  id: { type: DataTypes.STRING, primaryKey: true },
+  reportNumber: { type: DataTypes.STRING, allowNull: false },
+  reportDate: { type: DataTypes.DATE, allowNull: false },
+  htn: { type: DataTypes.STRING, defaultValue: '' },
+  dm: { type: DataTypes.STRING, defaultValue: '' },
+  rbs: { type: DataTypes.STRING, defaultValue: '' },
+  serumCreatinine: { type: DataTypes.STRING, defaultValue: '' },
+  serumUrea: { type: DataTypes.STRING, defaultValue: '' },
+  serumCholinesterase: { type: DataTypes.STRING, defaultValue: '' },
+  serumCholesterol: { type: DataTypes.STRING, defaultValue: '' },
+  serumTriglycerides: { type: DataTypes.STRING, defaultValue: '' },
+  hdl: { type: DataTypes.STRING, defaultValue: '' },
+  ldl: { type: DataTypes.STRING, defaultValue: '' },
+  vldl: { type: DataTypes.STRING, defaultValue: '' },
+  totalLeucocytes: { type: DataTypes.STRING, defaultValue: '' },
+  erythrocyteCount: { type: DataTypes.STRING, defaultValue: '' },
+  neutrophils: { type: DataTypes.STRING, defaultValue: '' },
+  lymphocytes: { type: DataTypes.STRING, defaultValue: '' },
+  eosinophils: { type: DataTypes.STRING, defaultValue: '' },
+  monocytes: { type: DataTypes.STRING, defaultValue: '' },
+  basophils: { type: DataTypes.STRING, defaultValue: '' },
+  esr: { type: DataTypes.STRING, defaultValue: '' },
+  hb: { type: DataTypes.STRING, defaultValue: '' },
+  plateletCount: { type: DataTypes.STRING, defaultValue: '' },
+  packedCellVolume: { type: DataTypes.STRING, defaultValue: '' },
+  mcv: { type: DataTypes.STRING, defaultValue: '' },
+  mch: { type: DataTypes.STRING, defaultValue: '' },
+  mchc: { type: DataTypes.STRING, defaultValue: '' },
+  rcdw: { type: DataTypes.STRING, defaultValue: '' },
+  rbcSmear: { type: DataTypes.STRING, defaultValue: '' },
+  wbcSmear: { type: DataTypes.STRING, defaultValue: '' },
+  plateletSmear: { type: DataTypes.STRING, defaultValue: '' },
+  parasites: { type: DataTypes.STRING, defaultValue: '' },
+  specificGravity: { type: DataTypes.STRING, defaultValue: '' },
+  urinePh: { type: DataTypes.STRING, defaultValue: '' },
+  urineAcetone: { type: DataTypes.STRING, defaultValue: '' },
+  urineNitrites: { type: DataTypes.STRING, defaultValue: '' },
+  ubs: { type: DataTypes.STRING, defaultValue: '' },
+  ubp: { type: DataTypes.STRING, defaultValue: '' },
+  urobilinogen: { type: DataTypes.STRING, defaultValue: '' },
+  urineLeucocyte: { type: DataTypes.STRING, defaultValue: '' },
+  urineAlbumin: { type: DataTypes.STRING, defaultValue: '' },
+  urineSugar: { type: DataTypes.STRING, defaultValue: '' },
+  uml: { type: DataTypes.STRING, defaultValue: '' },
+  rbc: { type: DataTypes.STRING, defaultValue: '' },
+  ec: { type: DataTypes.STRING, defaultValue: '' },
+  casts: { type: DataTypes.STRING, defaultValue: '' },
+  crystals: { type: DataTypes.STRING, defaultValue: '' },
+  xrayReport: { type: DataTypes.STRING, defaultValue: '' },
+  rightEar: { type: DataTypes.STRING, defaultValue: '' },
+  leftEar: { type: DataTypes.STRING, defaultValue: '' },
+  rightEye: { type: DataTypes.STRING, defaultValue: '' },
+  leftEye: { type: DataTypes.STRING, defaultValue: '' },
+  uploadedFiles: { type: DataTypes.JSON, defaultValue: [] },
+  operatorId: { type: DataTypes.STRING, defaultValue: '' }
+}, { timestamps: true });
 
 // 4. Medicine Schema
-const MedicineSchema = new mongoose.Schema({
-  employeeId: { type: mongoose.Schema.Types.ObjectId, ref: 'Employee', required: true, index: true },
-  issue: { type: String, required: true },
-  tabletsGiven: { type: String, required: false },
-  quantity: { type: Number, required: false },
-  temperature: { type: String, required: false },
-  visitCategory: { type: String, required: false }, // First Aid / General
-  firstAid: { type: String, required: false }, // First Aid Done / Referred to Hospital
-  operatorId: { type: String, default: '' },
-  issuedDate: { type: Date, default: Date.now }
-});
+const Medicine = sequelize.define('Medicine', {
+  id: { type: DataTypes.STRING, primaryKey: true },
+  issue: { type: DataTypes.STRING, allowNull: false },
+  tabletsGiven: { type: DataTypes.STRING, defaultValue: '' },
+  quantity: { type: DataTypes.INTEGER, defaultValue: 0 },
+  temperature: { type: DataTypes.STRING, defaultValue: '' },
+  visitCategory: { type: DataTypes.STRING, defaultValue: '' },
+  firstAid: { type: DataTypes.STRING, defaultValue: '' },
+  operatorId: { type: DataTypes.STRING, defaultValue: '' },
+  issuedDate: { type: DataTypes.DATE, defaultValue: DataTypes.NOW }
+}, { timestamps: true });
 
 // 5. Uploaded File Schema
-const UploadedFileSchema = new mongoose.Schema({
-  employeeId: { type: mongoose.Schema.Types.ObjectId, ref: 'Employee', required: true, index: true },
-  reportId: { type: mongoose.Schema.Types.ObjectId, ref: 'TestReport', index: true },
-  fileName: { type: String, required: true },
-  filePath: { type: String, required: true },
-  reportType: { type: String, enum: ['General', 'Yearly', 'Hospital'], default: 'General' },
-  hospitalName: { type: String, default: '' },
-  operatorId: { type: String, default: '' },
-  uploadedAt: { type: Date, default: Date.now }
-});
+const UploadedFile = sequelize.define('UploadedFile', {
+  id: { type: DataTypes.STRING, primaryKey: true },
+  fileName: { type: DataTypes.STRING, allowNull: false },
+  filePath: { type: DataTypes.STRING, allowNull: false },
+  reportType: { type: DataTypes.STRING, defaultValue: 'General' },
+  hospitalName: { type: DataTypes.STRING, defaultValue: '' },
+  operatorId: { type: DataTypes.STRING, defaultValue: '' },
+  uploadedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW }
+}, { timestamps: true });
 
 // 6. Audit Log Schema
-const AuditLogSchema = new mongoose.Schema({
-  operatorId: { type: String, index: true },
-  action: { type: String, required: true },
-  timestamp: { type: Date, default: Date.now }
-});
+const AuditLog = sequelize.define('AuditLog', {
+  id: { type: DataTypes.STRING, primaryKey: true },
+  operatorId: { type: DataTypes.STRING },
+  action: { type: DataTypes.STRING, allowNull: false },
+  timestamp: { type: DataTypes.DATE, defaultValue: DataTypes.NOW }
+}, { timestamps: false });
 
 // 7. Hospital Suggestion Schema
-const HospitalSuggestionSchema = new mongoose.Schema({
-  employeeId: { type: mongoose.Schema.Types.ObjectId, ref: 'Employee', required: true, index: true },
-  hospitalName: { type: String, required: true },
-  reason: { type: String, required: true },
-  amount: { type: Number, default: 0 },
-  status: { type: String, enum: ['Open', 'Closed'], default: 'Open' },
-  arogyasri: { type: Boolean, default: false },
-  operatorId: { type: String, default: '' },
-  suggestedAt: { type: Date, default: Date.now }
-});
+const HospitalSuggestion = sequelize.define('HospitalSuggestion', {
+  id: { type: DataTypes.STRING, primaryKey: true },
+  patientName: { type: DataTypes.STRING, allowNull: false },
+  age: { type: DataTypes.INTEGER, allowNull: false },
+  relation: { type: DataTypes.STRING, allowNull: false },
+  natureOfComplaint: { type: DataTypes.STRING, allowNull: false },
+  hospitalName: { type: DataTypes.STRING, allowNull: false },
+  remarks: { type: DataTypes.STRING },
+  referralBy: { type: DataTypes.STRING, allowNull: false },
+  reason: { type: DataTypes.STRING },
+  amount: { type: DataTypes.FLOAT, defaultValue: 0 },
+  status: { type: DataTypes.STRING, defaultValue: 'Open' },
+  arogyasri: { type: DataTypes.BOOLEAN, defaultValue: false },
+  operatorId: { type: DataTypes.STRING, defaultValue: '' },
+  suggestedAt: { type: DataTypes.DATE, defaultValue: DataTypes.NOW }
+}, { timestamps: true });
 
-// Export all models
-const Operator = mongoose.model('Operator', OperatorSchema);
-const Employee = mongoose.model('Employee', EmployeeSchema);
-const TestReport = mongoose.model('TestReport', TestReportSchema);
-const Medicine = mongoose.model('Medicine', MedicineSchema);
-const UploadedFile = mongoose.model('UploadedFile', UploadedFileSchema);
-const AuditLog = mongoose.model('AuditLog', AuditLogSchema);
-const HospitalSuggestion = mongoose.model('HospitalSuggestion', HospitalSuggestionSchema);
+// Relationships
+Employee.hasMany(TestReport, { foreignKey: 'employeeId' });
+TestReport.belongsTo(Employee, { foreignKey: 'employeeId' });
+
+Employee.hasMany(Medicine, { foreignKey: 'employeeId' });
+Medicine.belongsTo(Employee, { foreignKey: 'employeeId' });
+
+Employee.hasMany(UploadedFile, { foreignKey: 'employeeId' });
+UploadedFile.belongsTo(Employee, { foreignKey: 'employeeId' });
+
+TestReport.hasMany(UploadedFile, { foreignKey: 'reportId' });
+UploadedFile.belongsTo(TestReport, { foreignKey: 'reportId' });
+
+Employee.hasMany(HospitalSuggestion, { foreignKey: 'employeeId' });
+HospitalSuggestion.belongsTo(Employee, { foreignKey: 'employeeId' });
 
 module.exports = {
+  sequelize,
   Operator,
   Employee,
   TestReport,

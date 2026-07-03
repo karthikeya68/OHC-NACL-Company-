@@ -609,14 +609,18 @@ adminEmployeeForm.addEventListener('submit', (e) => {
   const name = empNameInput.value.trim();
   const department = empDeptInput.value.trim();
   const workingArea = empAreaInput.value.trim();
+  const dobInput = document.getElementById('emp-dob');
+  const ageInput = document.getElementById('emp-age');
+  const dob = dobInput ? dobInput.value : '';
+  const age = ageInput ? parseInt(ageInput.value, 10) || 0 : 0;
   
   const employees = db.getEmployees();
   const idx = employees.findIndex(emp => emp.empId === empId);
   
   if (idx > -1) {
-    employees[idx] = { empId, name, department, workingArea };
+    employees[idx] = { ...employees[idx], empId, name, department, workingArea, dob, age };
   } else {
-    employees.push({ empId, name, department, workingArea });
+    employees.push({ empId, name, department, workingArea, dob, age });
   }
   
   db.saveEmployees(employees);
@@ -1096,3 +1100,72 @@ document.addEventListener('mouseover', (e) => {
     cursorOutline.classList.remove('hovered');
   }
 });
+
+
+// ========================================== 
+// TAB 5: BULK IMPORT PATIENT VISITS
+// ==========================================
+const bulkImportForm = document.getElementById('bulk-import-form');
+if (bulkImportForm) {
+  bulkImportForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fileInput = document.getElementById('import-csv-file');
+    const statusArea = document.getElementById('import-status-area');
+    const btn = document.getElementById('btn-import-csv');
+    
+    if (!fileInput.files.length) return;
+    
+    const formData = new FormData();
+    formData.append('file', fileInput.files[0]);
+    
+    try {
+      btn.disabled = true;
+      btn.innerHTML = '<i class=" fa-solid fa-spinner fa-spin\></i> Importing...';
+ statusArea.style.display = 'none';
+ 
+ const res = await fetch('/api/admin/bulk-import', {
+ method: 'POST',
+ headers: { 'Authorization': Bearer },
+ body: formData
+ });
+ 
+ const data = await res.json();
+ if (res.ok) {
+ statusArea.style.display = 'block';
+ statusArea.style.backgroundColor = 'rgba(46, 213, 115, 0.2)';
+ statusArea.style.border = '1px solid var(--success)';
+ statusArea.style.color = 'var(--success)';
+ statusArea.innerHTML = <strong>Success!</strong> Imported new employees and medical visits.;
+ fileInput.value = '';
+ loadMasterLogs();
+ } else {
+ throw new Error(data.message || 'Import failed');
+ }
+ } catch (err) {
+ statusArea.style.display = 'block';
+ statusArea.style.backgroundColor = 'rgba(255, 71, 87, 0.2)';
+ statusArea.style.border = '1px solid var(--danger)';
+ statusArea.style.color = 'var(--danger)';
+ statusArea.innerHTML = <strong>Error:</strong> ;
+ } finally {
+ btn.disabled = false;
+ btn.innerHTML = '<i class=\fa-solid fa-cloud-arrow-up\></i> Upload & Import';
+ }
+ });
+}
+
+const empDobInput = document.getElementById('emp-dob');
+const empAgeInput = document.getElementById('emp-age');
+if(empDobInput && empAgeInput) {
+  empDobInput.addEventListener('change', () => {
+    if(!empDobInput.value) { empAgeInput.value = ''; return; }
+    const dob = new Date(empDobInput.value);
+    const today = new Date();
+    let age = today.getFullYear() - dob.getFullYear();
+    const m = today.getMonth() - dob.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) {
+      age--;
+    }
+    empAgeInput.value = age;
+  });
+}
