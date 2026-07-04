@@ -111,7 +111,7 @@ async function loadOperators() {
 function renderOperators(ops) {
   opsTbody.innerHTML = '';
   if (ops.length === 0) {
-    opsTbody.innerHTML = `<tr><td colspan="3" style="text-align: center; color: var(--text-muted);">No operators assigned yet.</td></tr>`;
+    opsTbody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: var(--text-muted);">No operators assigned yet.</td></tr>`;
     return;
   }
   
@@ -120,10 +120,16 @@ function renderOperators(ops) {
     tr.innerHTML = `
       <td style="font-weight: 500;">${op.employeeId}</td>
       <td>${op.fullName}</td>
+      <td style="font-family: monospace; color: var(--primary);">${op.plainPassword || '***'}</td>
       <td>
-        <button class="btn btn-sm" style="background: var(--accent);" onclick="openPwdModal('${op.id}', '${op.fullName}', '${op.employeeId}')">
-          <i class="fa-solid fa-key"></i> Reset Password
-        </button>
+        <div style="display: flex; gap: 0.5rem; justify-content: center;">
+          <button class="btn btn-sm" style="background: var(--accent);" onclick="openPwdModal('${op.id}', '${op.fullName}', '${op.employeeId}')">
+            <i class="fa-solid fa-key"></i> Reset Password
+          </button>
+          <button class="btn btn-sm" style="background: var(--danger);" onclick="deleteOperator('${op.id}', '${op.fullName}')">
+            <i class="fa-solid fa-trash"></i> Delete
+          </button>
+        </div>
       </td>
     `;
     opsTbody.appendChild(tr);
@@ -229,6 +235,26 @@ pwdForm.addEventListener('submit', async (e) => {
     showToast('Network error', true);
   }
 });
+
+// Delete Operator
+window.deleteOperator = async function(id, name) {
+  if (!confirm(`Are you sure you want to completely remove operator access for ${name}?`)) return;
+  
+  try {
+    const res = await authFetch(`/api/admin/operators/${id}`, {
+      method: 'DELETE'
+    });
+    const data = await res.json();
+    if (res.ok) {
+      showToast(data.message);
+      loadOperators();
+    } else {
+      showToast(data.error || 'Failed to delete operator', true);
+    }
+  } catch (err) {
+    showToast('Network error', true);
+  }
+};
 
 // Init
 toggleViews();

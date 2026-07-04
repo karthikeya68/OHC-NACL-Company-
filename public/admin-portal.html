@@ -32,16 +32,19 @@
     
     body {
       background-color: var(--bg);
-      background-image: url('admin-bg.png');
+      background-image: url('admin-bg.jpg');
       background-size: cover;
       background-position: center;
       background-repeat: no-repeat;
+      background-attachment: fixed;
       color: var(--text);
       min-height: 100vh;
     }
     
     .navbar {
-      background-color: var(--card-bg);
+      background-color: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
       padding: 1rem 2rem;
       display: flex;
       justify-content: space-between;
@@ -64,11 +67,14 @@
     /* Auth View */
     #auth-view {
       max-width: 400px;
-      margin: 10vh auto;
-      background: var(--card-bg);
+      margin: 15vh 10vw 15vh auto;
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
       padding: 2.5rem;
       border-radius: var(--radius);
-      box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+      border: 1px solid rgba(255,255,255,0.4);
     }
 
     /* Dashboard View */
@@ -83,10 +89,13 @@
     }
     
     .card {
-      background: var(--card-bg);
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
       padding: 1.5rem;
       border-radius: var(--radius);
-      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+      border: 1px solid rgba(255,255,255,0.4);
     }
     
     .card-title {
@@ -266,6 +275,7 @@
                 <tr>
                   <th>Employee ID</th>
                   <th>Full Name</th>
+                  <th>Password</th>
                   <th>Actions</th>
                 </tr>
               </thead>

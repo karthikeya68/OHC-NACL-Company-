@@ -6,9 +6,9 @@
   
   /* Light Theme Variables */
   --bg-app: #f8fafc;
-  --bg-sidebar: #ffffff;
-  --bg-card: rgba(255, 255, 255, 0.9);
-  --bg-input: #ffffff;
+  --bg-sidebar: rgba(255, 255, 255, 0.85);
+  --bg-card: rgba(255, 255, 255, 0.85);
+  --bg-input: rgba(255, 255, 255, 0.9);
   
   --border-color: rgba(226, 232, 240, 0.8);
   --border-input: #cbd5e1;
@@ -47,8 +47,8 @@
 /* Dark Theme Variables */
 body.dark {
   --bg-app: #090d16;
-  --bg-sidebar: #0f172a;
-  --bg-card: rgba(15, 23, 42, 0.8);
+  --bg-sidebar: rgba(15, 23, 42, 0.85);
+  --bg-card: rgba(15, 23, 42, 0.85);
   --bg-input: #1e293b;
   
   --border-color: rgba(51, 65, 85, 0.5);
@@ -73,10 +73,11 @@ body.dark {
 
 body {
   background: var(--bg-app);
-  background-image: url('../operator-bg.png');
+  background-image: url('../operator-bg.jpg');
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
+  background-attachment: fixed;
   color: var(--text-main);
   min-height: 100vh;
   display: flex;
@@ -127,6 +128,8 @@ a:hover {
 .app-sidebar {
   width: var(--sidebar-width);
   background: var(--bg-sidebar);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border-right: 1px solid var(--border-color);
   padding: 1.5rem 1.25rem;
   display: flex;
@@ -234,6 +237,8 @@ a:hover {
   height: 70px;
   border-bottom: 1px solid var(--border-color);
   background: var(--bg-sidebar);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -340,6 +345,8 @@ a:hover {
 
 .glass-card {
   background: var(--bg-sidebar);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
@@ -369,19 +376,24 @@ a:hover {
 .auth-wrapper {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
   min-height: 100vh;
   width: 100vw;
-  padding: 1rem;
-  background: linear-gradient(135deg, rgba(2, 132, 199, 0.08) 0%, rgba(37, 99, 235, 0.05) 100%), var(--bg-app);
+  padding: 1rem 3rem 1rem 1rem;
+  background: transparent;
 }
 
 .auth-card {
   background: var(--bg-sidebar);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
   padding: 2.5rem;
   box-shadow: var(--shadow-lg);
+  width: 100%;
+  max-width: 440px;
+}
 }
 
 /* Form Styles */

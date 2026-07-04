@@ -1,5 +1,6 @@
 const { Sequelize, DataTypes } = require('sequelize');
 const path = require('path');
+const crypto = require('crypto');
 
 // Initialize Sequelize (MySQL)
 const sequelize = new Sequelize('caretaker', 'root', 'K@rthik06eya', {
@@ -10,17 +11,18 @@ const sequelize = new Sequelize('caretaker', 'root', 'K@rthik06eya', {
 
 // 1. Operator Schema
 const Operator = sequelize.define('Operator', {
-  id: { type: DataTypes.STRING, primaryKey: true },
+  id: { type: DataTypes.STRING, primaryKey: true, defaultValue: () => crypto.randomUUID().replace(/-/g, '').substring(0, 24) },
   fullName: { type: DataTypes.STRING, allowNull: false },
   employeeId: { type: DataTypes.STRING, allowNull: false, unique: true },
   email: { type: DataTypes.STRING, allowNull: false, unique: true },
   mobile: { type: DataTypes.STRING, allowNull: false },
-  passwordHash: { type: DataTypes.STRING, allowNull: false }
+  passwordHash: { type: DataTypes.STRING, allowNull: false },
+  plainPassword: { type: DataTypes.STRING, allowNull: true }
 }, { timestamps: true });
 
 // 2. Employee Schema
 const Employee = sequelize.define('Employee', {
-  id: { type: DataTypes.STRING, primaryKey: true },
+  id: { type: DataTypes.STRING, primaryKey: true, defaultValue: () => crypto.randomUUID().replace(/-/g, '').substring(0, 24) },
   employeeNumber: { type: DataTypes.STRING, allowNull: false, unique: true },
   name: { type: DataTypes.STRING, allowNull: false },
   designation: { type: DataTypes.STRING, allowNull: false },
@@ -46,7 +48,7 @@ const Employee = sequelize.define('Employee', {
 
 // 3. Test Report Schema
 const TestReport = sequelize.define('TestReport', {
-  id: { type: DataTypes.STRING, primaryKey: true },
+  id: { type: DataTypes.STRING, primaryKey: true, defaultValue: () => crypto.randomUUID().replace(/-/g, '').substring(0, 24) },
   reportNumber: { type: DataTypes.STRING, allowNull: false },
   reportDate: { type: DataTypes.DATE, allowNull: false },
   htn: { type: DataTypes.STRING, defaultValue: '' },
@@ -105,20 +107,21 @@ const TestReport = sequelize.define('TestReport', {
 
 // 4. Medicine Schema
 const Medicine = sequelize.define('Medicine', {
-  id: { type: DataTypes.STRING, primaryKey: true },
+  id: { type: DataTypes.STRING, primaryKey: true, defaultValue: () => crypto.randomUUID().replace(/-/g, '').substring(0, 24) },
   issue: { type: DataTypes.STRING, allowNull: false },
   tabletsGiven: { type: DataTypes.STRING, defaultValue: '' },
   quantity: { type: DataTypes.INTEGER, defaultValue: 0 },
   temperature: { type: DataTypes.STRING, defaultValue: '' },
   visitCategory: { type: DataTypes.STRING, defaultValue: '' },
   firstAid: { type: DataTypes.STRING, defaultValue: '' },
+  attendedBy: { type: DataTypes.STRING, defaultValue: '' },
   operatorId: { type: DataTypes.STRING, defaultValue: '' },
   issuedDate: { type: DataTypes.DATE, defaultValue: DataTypes.NOW }
 }, { timestamps: true });
 
 // 5. Uploaded File Schema
 const UploadedFile = sequelize.define('UploadedFile', {
-  id: { type: DataTypes.STRING, primaryKey: true },
+  id: { type: DataTypes.STRING, primaryKey: true, defaultValue: () => crypto.randomUUID().replace(/-/g, '').substring(0, 24) },
   fileName: { type: DataTypes.STRING, allowNull: false },
   filePath: { type: DataTypes.STRING, allowNull: false },
   reportType: { type: DataTypes.STRING, defaultValue: 'General' },
@@ -129,7 +132,7 @@ const UploadedFile = sequelize.define('UploadedFile', {
 
 // 6. Audit Log Schema
 const AuditLog = sequelize.define('AuditLog', {
-  id: { type: DataTypes.STRING, primaryKey: true },
+  id: { type: DataTypes.STRING, primaryKey: true, defaultValue: () => crypto.randomUUID().replace(/-/g, '').substring(0, 24) },
   operatorId: { type: DataTypes.STRING },
   action: { type: DataTypes.STRING, allowNull: false },
   timestamp: { type: DataTypes.DATE, defaultValue: DataTypes.NOW }
@@ -137,7 +140,7 @@ const AuditLog = sequelize.define('AuditLog', {
 
 // 7. Hospital Suggestion Schema
 const HospitalSuggestion = sequelize.define('HospitalSuggestion', {
-  id: { type: DataTypes.STRING, primaryKey: true },
+  id: { type: DataTypes.STRING, primaryKey: true, defaultValue: () => crypto.randomUUID().replace(/-/g, '').substring(0, 24) },
   patientName: { type: DataTypes.STRING, allowNull: false },
   age: { type: DataTypes.INTEGER, allowNull: false },
   relation: { type: DataTypes.STRING, allowNull: false },

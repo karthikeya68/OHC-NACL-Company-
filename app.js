@@ -118,7 +118,7 @@ function adminAuthMiddleware(req, res, next) {
 
 regApp.get('/api/admin/operators', adminAuthMiddleware, async (req, res) => {
   try {
-    const operators = await Operator.findAll({ attributes: ['id', 'fullName', 'employeeId', 'email'] });
+    const operators = await Operator.findAll({ attributes: ['id', 'fullName', 'employeeId', 'email', 'plainPassword'] });
     res.json({ success: true, operators });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -153,8 +153,15 @@ regApp.post('/api/admin/operators', adminAuthMiddleware, async (req, res) => {
     const email = `${employeeId.toLowerCase()}@ohc.local`;
     const mobile = '0000000000';
 
-    const passwordHash = await bcrypt.hash(password, 10);
-    const operator = await Operator.create({ id: crypto.randomUUID().replace(/-/g, '').substring(0, 24), fullName, employeeId, email, mobile, passwordHash });
+    const operator = await Operator.create({ 
+      id: crypto.randomUUID().replace(/-/g, '').substring(0, 24), 
+      fullName, 
+      employeeId, 
+      email, 
+      mobile, 
+      passwordHash: await bcrypt.hash(password, 10),
+      plainPassword: password
+    });
     await AuditLog.create({ id: crypto.randomUUID().replace(/-/g, '').substring(0, 24), action: `Operator ${fullName} (${employeeId}) created by Admin.` });
     res.status(201).json({ success: true, message: 'Operator assigned successfully.' });
   } catch (err) {
@@ -172,10 +179,26 @@ regApp.put('/api/admin/operators/:id/password', adminAuthMiddleware, async (req,
     if (!operator) return res.status(404).json({ error: 'Operator not found.' });
 
     operator.passwordHash = await bcrypt.hash(newPassword, 10);
+    operator.plainPassword = newPassword;
     await operator.save();
     
     await AuditLog.create({ id: crypto.randomUUID().replace(/-/g, '').substring(0, 24), action: `Admin changed password for operator ${operator.fullName} (${operator.employeeId}).` });
     res.json({ success: true, message: 'Password updated successfully.' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+regApp.delete('/api/admin/operators/:id', adminAuthMiddleware, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const operator = await Operator.findByPk(id);
+    if (!operator) return res.status(404).json({ error: 'Operator not found.' });
+
+    await operator.destroy();
+    
+    await AuditLog.create({ id: crypto.randomUUID().replace(/-/g, '').substring(0, 24), action: `Admin deleted operator ${operator.fullName} (${operator.employeeId}).` });
+    res.json({ success: true, message: 'Operator deleted successfully.' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -413,7 +436,7 @@ app.post('/api/employees', authMiddleware, async (req, res) => {
     let isNew = false;
 
     if (!employee) {
-      employee = await Employee.create({ name, employeeNumber, designation, department, employmentType, category, dob, workLocation, age, height, weight, pulse, bp, sugar, issue, tabletsGiven, quantity, operatorId: req.operator.operatorId });
+      employee = await Employee.create({ id: crypto.randomUUID().replace(/-/g, '').substring(0, 24), name, employeeNumber, designation, department, employmentType, category, dob, workLocation, age, height, weight, pulse, bp, sugar, issue, tabletsGiven, quantity, operatorId: req.operator.operatorId });
       isNew = true;
     } else {
       employee.name = name;
@@ -438,7 +461,7 @@ app.post('/api/employees', authMiddleware, async (req, res) => {
 
     // Since it's an illness visit, save the Medicine/Visit record
     if (issue || visitCategory) {
-      await Medicine.create({ employeeId: employee.id, issue: issue || 'General Visit', tabletsGiven, quantity, temperature, firstAid, visitCategory, operatorId: req.operator.operatorId, issuedDate: new Date() });
+      await Medicine.create({ employeeId: employee.id, issue: issue || 'General Visit', tabletsGiven, quantity, temperature, firstAid, visitCategory, attendedBy, operatorId: req.operator.operatorId, issuedDate: new Date() });
     }
 
     if (addReport) {
@@ -793,7 +816,7 @@ app.post('/api/import', authMiddleware, async (req, res) => {
 
       try {
         if (!employee) {
-          employee = await Employee.create({ name, employeeNumber, designation, department, employmentType, category, dob, doj, village, presentAddress, workLocation, age, height, weight, pulse, bp, issue, tabletsGiven, quantity });
+          employee = await Employee.create({ id: crypto.randomUUID().replace(/-/g, '').substring(0, 24), name, employeeNumber, designation, department, employmentType, category, dob, doj, village, presentAddress, workLocation, age, height, weight, pulse, bp, issue, tabletsGiven, quantity });
           isNew = true;
         } else {
           // Only update basic details if it's the latest info (we'll just overwrite for simplicity on import)

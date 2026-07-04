@@ -326,12 +326,11 @@ async function loadDashboardCharts(queryString = '') {
     const complaintsCtx = document.getElementById('chart-complaints').getContext('2d');
     
     const predefinedIssues = [
-      "Abdomen Pain", "Acidity", "Back Pain", "Body Pains", "Cold", "Cough", "Dog Bite", 
-      "Eye Irritation", "Fever", "Finger Pain", "Foot Pain", "Hand Finger Pain", "Headache", 
-      "Joint Pains", "Knee Pain", "Left Foot Finger Pain", "Left Shoulder Pain", "Leg Pain", 
-      "Motions", "Neck Pain", "Pain", "Right Hand Pain", "Right Knee Pain", "Right Leg Pain", 
-      "Right Shoulder Pain", "Shoulder Pain", "Skin Irritation", "Tooth Pain", "Vomiting", 
-      "Weakness", "Wound Pain", "Wrist Pain"
+      "Abdomen Pain", "Acidity", "Chemical Inhalation / Spillage", "DOG BITE",
+      "Eye / Ear Irritation", "Fever / Cold / Cough", "Headache", "Hypertension",
+      "Indigestion", "Joint / Back / Body Pains", "Motions / Vomitings", 
+      "Mouth ulcers", "Skin Irritation / Allergy", "Throat pain", "Tooth Pain", 
+      "Weekness", "Wounds"
     ];
 
     const issueCounts = predefinedIssues.map(issue => {
@@ -356,8 +355,8 @@ async function loadDashboardCharts(queryString = '') {
         indexAxis: 'y',
         plugins: { legend: { display: false } },
         scales: {
-          x: { beginAtZero: true, ticks: { stepSize: 1, color: '#e2e8f0' } },
-          y: { ticks: { autoSkip: false, font: { size: 11 }, color: '#e2e8f0' } }
+          x: { beginAtZero: true, ticks: { stepSize: 1, color: '#1e293b' } },
+          y: { ticks: { autoSkip: false, font: { size: 12, weight: '500' }, color: '#1e293b' } }
         }
       }
     });
@@ -2126,7 +2125,8 @@ function exportActiveHistoryExcel() {
           'Temperature': issue.temperature || '',
           'First Aid': issue.firstAid || '',
           'Issued Date': new Date(issue.issuedDate).toLocaleString(),
-          'Entered By': issue.operatorName || issue.operatorId || 'Unknown'
+          'Attended By': issue.attendedBy || '',
+          'System Operator': issue.operatorName || issue.operatorId || 'Unknown'
         };
       });
       
@@ -2139,7 +2139,11 @@ function exportActiveHistoryExcel() {
         { wch: 25 }, // Issue
         { wch: 20 }, // Tablets
         { wch: 10 }, // Qty
-        { wch: 20 }  // Date
+        { wch: 15 }, // Temp
+        { wch: 15 }, // FA
+        { wch: 20 }, // Date
+        { wch: 20 }, // Attended By
+        { wch: 20 }  // System Operator
       ];
       
       const workbook = XLSX.utils.book_new();
